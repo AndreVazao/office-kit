@@ -140,3 +140,16 @@ This is a meaningful OS package activation test, but it does not close the trust
 - no physical-PC acceptance has been performed.
 
 Do not infer production publisher trust or a trusted host handoff from package identity alone. The SystemRoot resolver remains environment-derived until a production launcher/package boundary and authenticated handoff are implemented and adversarially tested. The later README and canonical documentation commits require their own exact-head CI and visual checks; the dc8c202 results must not be carried forward to those SHAs.
+
+
+## Exact-head evidence refresh — 2026-11-29
+
+Current PR #139 HEAD: `99535de77c77356bcb1b92c54bc90ea2b67b079a`.
+
+- Office Kit CI [#46156068893](https://github.com/AndreVazao/office-kit/actions/runs/46156068893): all four Ubuntu/Windows Node 22/26.13.1 matrix jobs passed. Both Windows jobs passed the MSIX output-directory safety checks, unsigned package build/unpack, ephemeral-certificate package signing/install/Shell activation, installed PICE process-trust-label inspection, write-handle denial check, native WinTrust/CNG tests and the Universal/DGM-MAT/VST portable bundle E2E tests.
+- Visual regression [#46156068879](https://github.com/AndreVazao/office-kit/actions/runs/46156068879): passed on the same exact HEAD.
+- The installed-package test reports `processTrustLabelAceVerified=true` and `packageExecutableWriteAccessDenied=true`. It deliberately reports `runtimeTamperBlockingVerified=false`: no offline/privileged package modification or Windows repair/remediation was simulated.
+- The MSIX entry point remains a diagnostic probe. It does not launch Node, authenticate a host process, or establish parent/child IPC. The production SystemRoot resolver still consumes inherited SystemRoot/WINDIR; a matching forged pair can still select a decoy root. Issue #140 remains open.
+- No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
+
+These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
