@@ -169,3 +169,10 @@ Added `native/windows/OfficeKit.Bootstrapper/HANDOFF_PROTOCOL.md` as the detaile
 The first frame is bounded to 16 KiB, versioned, one-shot, bound to installation ID and one explicit edition, and contains no arbitrary arguments or environment overrides. The host must reject malformed, replayed, duplicated, oversized or unverified state before opening SQLite, CNG publisher policy, credentials or adapters.
 
 This is a design decision and adversarial acceptance contract, not an implementation. No process handoff or IPC is wired into the probe or production host. If a documented, supported Windows API cannot establish the true creator relationship without a PID-only fallback, the transport design must be rejected rather than weakened. Issue #140 remains open.
+
+
+## 2026-11-29 — documented process identity API inventory
+
+The companion research note `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md` inventories Windows APIs for querying image/package identity and process lifetime through a process handle, plus explicit inherited-handle allowlisting. It distinguishes those primitives from proof of the actual creator relationship. In particular, PID/parent-process attributes, an inherited pipe, a nonce or a same-user ACL do not independently authenticate the peer.
+
+This is not a transport approval or implementation. No process handoff or IPC is wired into the probe or production host. The next gate is an isolated native adversarial harness; if supported Windows APIs cannot establish the complete creator relationship, reject the proposed transport rather than weakening the checks. Issue #140 remains open.

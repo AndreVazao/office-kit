@@ -878,3 +878,10 @@ Added `native/windows/OfficeKit.Bootstrapper/HANDOFF_PROTOCOL.md` as the securit
 After OS peer verification, the first message is a one-shot UTF-8 JSON frame with a 4-byte little-endian length, 16 KiB maximum, strict version/operation allowlist, random session nonce, sequence zero, installation ID and one explicit edition. No arbitrary arguments or environment overrides are permitted. All failed checks must stop startup before SQLite, CNG publisher policy, credentials or adapters are opened.
 
 This is design/documentation only. The MSIX executable remains a diagnostic probe; no Node process is launched and no IPC implementation exists. Issue #140 remains open, alongside independent installer (#104), Authenticode (#110) and anti-replay (#141) gates. The PR must remain Draft until implementation, adversarial CI and physical acceptance are complete.
+
+
+## 2026-11-29 — Windows process identity API research
+
+Added `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md` to document the Windows API primitives available for process image/package identity, process-handle lifetime and explicit handle inheritance. The key distinction is preserved: querying a process through a stable handle binds data to that process object, but does not alone authenticate the process that created the child. PID-only, parent-process-attribute, inherited-pipe and same-user-ACL claims remain insufficient.
+
+No production code path changed. The probe remains diagnostic-only, does not launch Node, and does not implement IPC. Issue #140 remains open pending an isolated adversarial harness and a complete creator-authentication proof.

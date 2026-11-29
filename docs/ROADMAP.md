@@ -993,3 +993,13 @@ Fresh CI and visual regression are required on the documentation-updated head cr
 - [ ] Add and pass the adversarial direct-launch, same-user substitution, PID reuse, handle substitution, replay, malformed-frame and decoy-executable tests.
 
 The checked items are design/documentation work only. The diagnostic bootstrapper still does not launch Node, and the production resolver still derives System32 from inherited environment values. Issue #140 remains open; no production readiness is implied.
+
+
+## 2026-11-29 — Windows process identity API research
+
+- [x] Inventory documented APIs for process image/package queries, process-handle identity/lifetime and explicit handle inheritance in `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md`.
+- [ ] Prove the receiving host can authenticate the actual bootstrapper creator, not merely a caller-supplied parent PID or inherited handle.
+- [ ] Build an isolated native adversarial harness for forged parent-process attributes, same-user decoys, handle substitution, process exit and replay.
+- [ ] Reject the proposed transport if creator identity cannot be established with supported documented Windows mechanisms.
+
+The completed item is API research only. It is not a transport decision or implementation. The diagnostic bootstrapper still does not launch Node, and the production resolver still derives System32 from inherited environment values. Issue #140 remains open.

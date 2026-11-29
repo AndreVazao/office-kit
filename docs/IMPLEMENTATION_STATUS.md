@@ -956,3 +956,10 @@ Added `native/windows/OfficeKit.Bootstrapper/HANDOFF_PROTOCOL.md` and linked it 
 The frame contract is one-shot, versioned, bounded to 16 KiB, bound to installation ID and exactly one edition, and carries no arbitrary arguments or environment overrides. Rejected handoffs must fail before SQLite, CNG policy, credentials or backend adapters open. The document includes adversarial tests for direct launch, same-user substitution, PID reuse, handle substitution, malformed/replayed frames and decoy executables.
 
 No launcher, IPC transport or production resolver was changed. The MSIX executable remains a diagnostic probe. Issue #140 remains open; #104, #110 and #141 remain independent production gates. This design-only documentation update requires fresh CI and visual validation on its final exact HEAD.
+
+
+## 2026-11-29 — process identity API research
+
+Added `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md`. It maps documented Windows APIs for querying process image, package family/full name, process ID and creation time through a process handle, and for restricting inherited handles with STARTUPINFOEX/HANDLE_LIST. The note explicitly separates these primitives from creator authentication: a process handle binds queries to one process object, but does not by itself prove who created the child; a parent-process attribute, PID, private inherited pipe, nonce or same-user ACL is not sufficient authentication.
+
+No launcher, IPC transport, production resolver or Node startup path changed. The native diagnostic probe remains probe-only. Issue #140 stays open until a native adversarial harness proves the complete peer relationship or the design is rejected and replaced.

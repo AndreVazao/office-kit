@@ -68,3 +68,8 @@ A CI or visual result is attributable to a revision only when the workflow's `he
 ## Authenticated host handoff
 
 The proposed host handoff contract is documented in [HANDOFF_PROTOCOL.md](./HANDOFF_PROTOCOL.md). It is a design checkpoint only: the current executable remains a diagnostic probe and does not launch Node. A private inherited pipe is not considered authenticated by itself; the receiver must independently verify the creating process and package identity. No named-pipe/PID-only or same-user-ACL-only shortcut is accepted. Implementation remains blocked until the OS parent/child identity proof and adversarial tests are demonstrated.
+
+
+## Process identity API research
+
+See [PROCESS_IDENTITY_API_RESEARCH.md](./PROCESS_IDENTITY_API_RESEARCH.md) for a documented-API inventory covering process image/package queries, process-handle lifetime, and explicit inherited-handle allowlisting. These APIs are primitives, not a complete creator-authentication proof. Parent-process attributes, PID claims and inherited pipes remain insufficient by themselves. No launcher or IPC implementation is approved; the probe still does not launch Node.

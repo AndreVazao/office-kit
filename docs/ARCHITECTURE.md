@@ -675,3 +675,10 @@ Fresh CI and visual regression are required on the documentation-updated head cr
 The isolated bootstrapper now has a companion design contract at `native/windows/OfficeKit.Bootstrapper/HANDOFF_PROTOCOL.md`. It does not authorize a launcher implementation yet. A private inherited pipe is treated as transport only, not identity. The receiving host must prove the actual creating process and its package family/image identity independently; PID, pipe name, command line, environment, same-user ACL and a self-reported JSON frame are not accepted as authentication. The frame, after peer verification, is one-shot, versioned, bounded to 16 KiB, installation/edition-bound, and carries no arbitrary arguments or environment overrides.
 
 The current MSIX probe remains diagnostic-only and does not launch Node. The production resolver still trusts inherited `SystemRoot`/`WINDIR`; issue #140 remains open. Installer policy provisioning (#104), commercial Authenticode validation (#110), and protected anti-replay (#141) remain separate gates. Universal remains backend-neutral; DGM-MAT and VST adapters remain separate, with no backend modifications.
+
+
+## 2026-11-29 — Windows process identity API research
+
+The bootstrapper research now includes `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md`, which inventories documented APIs to query a process image, package family/full name, PID and creation time through a process handle, and to constrain inherited handles with STARTUPINFOEX/HANDLE_LIST. These APIs establish useful process facts but do not, on their own, prove the actual creator relationship. A parent-process attribute, PID, private inherited pipe or same-user ACL cannot be accepted as sole authentication.
+
+This remains a research checkpoint. The MSIX executable remains diagnostic-only and does not launch Node. The production resolver still consumes inherited `SystemRoot`/`WINDIR`; issue #140 remains open. Do not proceed to host launch until an isolated adversarial harness proves the complete peer relationship or the design is rejected.
