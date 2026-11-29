@@ -202,7 +202,7 @@ internal static class Program
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern uint GetCurrentPackageFamilyName(ref uint packageFamilyNameLength, StringBuilder? packageFamilyName);
 
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    [DllImport("kernel32.dll", EntryPoint = "GetCurrentPackagePath", CharSet = CharSet.Unicode)]
     private static extern uint GetCurrentPackagePathNative(ref uint packagePathLength, StringBuilder? packagePath);
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
