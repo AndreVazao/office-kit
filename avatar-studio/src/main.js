@@ -169,7 +169,7 @@ function makePhotoEar(parent, skinMaterial, innerMaterial, side, faceWidth) {
   tragus.userData.identityFeature = "ear-tragus";
 }
 
-function makeShortGreyHairCap(parent, hairMaterial, length = 1) {
+function makeShortGreyHairCap(parent, hairMaterial, length = 1, highlightMaterial = hairMaterial) {
   // A compact, full crown matching the short grey haircut in the identity reference.
   // The swept surface follows the skull instead of using a round helmet-like cap.
   const geometry = new THREE.SphereGeometry(1, 48, 32);
@@ -209,7 +209,7 @@ function makeShortGreyHairCap(parent, hairMaterial, length = 1) {
     );
     const strand = addMesh(
       parent, new THREE.TubeGeometry(curve, 18, 0.0032, 5, false),
-      hairMaterial, [0, 0, 0], [1, 1, 1],
+      highlightMaterial, [0, 0, 0], [1, 1, 1],
       "Short_Grey_Crown_Strand_" + index
     );
     strand.userData.identityFeature = "short-grey-crown-strand";
@@ -469,8 +469,9 @@ function buildHuman(config) {
   const jacket = material(jacketColor);
   const trousers = material(config.outfit === "suit" ? "#202b3b" : config.outfit === "tactical" ? "#27352f" : "#303c4d");
   const shoes = material("#171d27");
-  const hairColors = { silver: "#aeb5bd", dark: "#382c27", black: "#171719", blond: "#c5a46d" };
+  const hairColors = { silver: "#737b83", dark: "#382c27", black: "#171719", blond: "#c5a46d" };
   const hair = material(hairColors[config.hair] || "#aeb5bd");
+  const hairHighlight = material(config.hair === "silver" ? "#c0c6cc" : (hairColors[config.hair] || "#aeb5bd"));
   const beard = material(config.beardColor || (config.hair === "silver" ? "#92999e" : "#4a403a"));
   const eye = material("#222a35", 0.35);
   const build = Number(config.build);
@@ -602,7 +603,7 @@ function buildHuman(config) {
   // Short full grey haircut from the reference, with a compact crown and close sides.
   if (config.hair !== "none") {
     if (config.hairStyle === "short") {
-      makeShortGreyHairCap(head, hair, hairLength);
+      makeShortGreyHairCap(head, hair, hairLength, hairHighlight);
     } else if (config.hairStyle !== "bald") {
       ellipsoid(head, hair, [0, 0.19 + (hairLength - 1) * 0.045, -0.005], [0.207, 0.09 + (hairLength - 1) * 0.07, 0.19], "Hair_Cap");
     }
@@ -639,8 +640,9 @@ function buildHuman(config) {
   if (config.beard !== "none") {
     if (config.beard === "full" && config.preset === "andre") {
       makePhotoBeard(head, beard, 1.12, 1.08);
-      const mustacheLeft = ellipsoid(head, beard, [-0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_L");
-      const mustacheRight = ellipsoid(head, beard, [0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_R");
+      const mustacheMaterial = material(config.hair === "silver" ? "#596168" : "#4a403a");
+      const mustacheLeft = ellipsoid(head, mustacheMaterial, [-0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_L");
+      const mustacheRight = ellipsoid(head, mustacheMaterial, [0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_R");
       mustacheLeft.rotation.z = -0.10;
       mustacheRight.rotation.z = 0.10;
       mustacheLeft.userData.identityFeature = "upper-lip-beard-lobe";
