@@ -37,6 +37,8 @@ safety tests before building the package.
 - After installation, the activation test checks for the PICE Process Trust Label ACE on the installed package directory.
 - The activation test verifies that the ordinary CI process cannot acquire a write handle to the installed bootstrapper executable.
 - The declared executable is the self-contained .NET probe.
+- The packaged process reports its OS-derived package install path and actual process image path; the probe rejects an unexpected package identity or an image outside the installed package directory.
+- The activation test compares those paths with the installed package metadata and expected bootstrapper executable.
 
 The ACL/trust-label checks demonstrate an installed PICE protection boundary. They do
 **not** simulate an offline or privileged on-disk modification, prove that Windows
