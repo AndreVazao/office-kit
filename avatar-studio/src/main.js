@@ -240,13 +240,13 @@ function makeShortGreySideHair(parent, hairMaterial, side) {
   });
 }
 
-function makePhotoBrow(parent, hairMaterial, side, eyeX) {
+function makePhotoBrow(parent, hairMaterial, side, eyeX, faceWidth = 1) {
   // A shallow, asymmetric arch follows the orbital rim instead of reading as a flat oval.
   const points = [
-    [eyeX - side * 0.046, 0.083, 0.169],
-    [eyeX - side * 0.021, 0.094, 0.177],
-    [eyeX + side * 0.012, 0.096, 0.176],
-    [eyeX + side * 0.043, 0.082, 0.165]
+    [eyeX - side * 0.046 * faceWidth, 0.083, 0.169],
+    [eyeX - side * 0.021 * faceWidth, 0.094, 0.177],
+    [eyeX + side * 0.012 * faceWidth, 0.096, 0.176],
+    [eyeX + side * 0.043 * faceWidth, 0.082, 0.165]
   ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const curve = new THREE.CatmullRomCurve3(points);
   const brow = addMesh(
@@ -262,12 +262,12 @@ function makePhotoBrow(parent, hairMaterial, side, eyeX) {
   return brow;
 }
 
-function makePhotoUpperEyelid(parent, skinMaterial, side, eyeX) {
+function makePhotoUpperEyelid(parent, skinMaterial, side, eyeX, faceWidth = 1) {
   const points = [
-    [eyeX - side * 0.034, 0.035, 0.184],
-    [eyeX - side * 0.017, 0.050, 0.194],
-    [eyeX + side * 0.012, 0.052, 0.194],
-    [eyeX + side * 0.034, 0.035, 0.184]
+    [eyeX - side * 0.034 * faceWidth, 0.035, 0.184],
+    [eyeX - side * 0.017 * faceWidth, 0.050, 0.194],
+    [eyeX + side * 0.012 * faceWidth, 0.052, 0.194],
+    [eyeX + side * 0.034 * faceWidth, 0.035, 0.184]
   ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const curve = new THREE.CatmullRomCurve3(points);
   const lid = addMesh(
@@ -283,12 +283,12 @@ function makePhotoUpperEyelid(parent, skinMaterial, side, eyeX) {
   return lid;
 }
 
-function makePhotoLowerEyelid(parent, skinMaterial, side, eyeX) {
+function makePhotoLowerEyelid(parent, skinMaterial, side, eyeX, faceWidth = 1) {
   const points = [
-    [eyeX - side * 0.031, 0.027, 0.184],
-    [eyeX - side * 0.012, 0.018, 0.193],
-    [eyeX + side * 0.012, 0.018, 0.193],
-    [eyeX + side * 0.031, 0.027, 0.184]
+    [eyeX - side * 0.031 * faceWidth, 0.027, 0.184],
+    [eyeX - side * 0.012 * faceWidth, 0.018, 0.193],
+    [eyeX + side * 0.012 * faceWidth, 0.018, 0.193],
+    [eyeX + side * 0.031 * faceWidth, 0.027, 0.184]
   ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
   const curve = new THREE.CatmullRomCurve3(points);
   const lid = addMesh(
@@ -583,9 +583,9 @@ function buildHuman(config) {
     irisMesh.userData.identityFeature = "iris-volume";
     const pupilMesh = ellipsoid(head, pupil, [eyeX, 0.035, 0.204], [0.0055 * faceWidth, 0.007, 0.003], "Pupil");
     pupilMesh.userData.identityFeature = "pupil-volume";
-    makePhotoUpperEyelid(head, skin, side, eyeX);
-    makePhotoBrow(head, hair, side, eyeX);
-    makePhotoLowerEyelid(head, skin, side, eyeX);
+    makePhotoUpperEyelid(head, skin, side, eyeX, faceWidth);
+    makePhotoBrow(head, hair, side, eyeX, faceWidth);
+    makePhotoLowerEyelid(head, skin, side, eyeX, faceWidth);
     const cheek = ellipsoid(head, skin, [side * 0.118 * faceWidth, -0.075, 0.145], [0.064 * faceWidth, 0.055, 0.045], "Cheek");
     cheek.userData.identityFeature = "fitted-cheek-volume";
   }
