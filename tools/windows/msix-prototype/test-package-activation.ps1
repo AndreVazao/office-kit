@@ -175,6 +175,31 @@ try {
     if ($probe.packageFamilyName -cne $packageFamilyName) {
         throw "prototype_msix_activation_family_name_mismatch"
     }
+    if ([string]::IsNullOrWhiteSpace([string]$probe.packageInstallPath)) {
+        throw "prototype_msix_activation_package_path_missing"
+    }
+    $expectedPackagePath = [System.IO.Path]::TrimEndingDirectorySeparator(
+        [System.IO.Path]::GetFullPath([string]$installed.InstallLocation)
+    )
+    $actualPackagePath = [System.IO.Path]::TrimEndingDirectorySeparator(
+        [System.IO.Path]::GetFullPath([string]$probe.packageInstallPath)
+    )
+    if (-not [string]::Equals($actualPackagePath, $expectedPackagePath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "prototype_msix_activation_package_path_mismatch"
+    }
+    if ([string]::IsNullOrWhiteSpace([string]$probe.processImagePath)) {
+        throw "prototype_msix_activation_process_image_missing"
+    }
+    $expectedProcessImage = [System.IO.Path]::GetFullPath(
+        (Join-Path $installed.InstallLocation "OfficeKit.Bootstrapper.exe")
+    )
+    $actualProcessImage = [System.IO.Path]::GetFullPath([string]$probe.processImagePath)
+    if (-not [string]::Equals($actualProcessImage, $expectedProcessImage, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "prototype_msix_activation_process_image_mismatch"
+    }
+    if ($probe.executableWithinPackage -ne $true) {
+        throw "prototype_msix_activation_executable_outside_package"
+    }
     if ($probe.environmentAuthorityUsed -ne $false) {
         throw "prototype_msix_activation_used_environment_authority"
     }
