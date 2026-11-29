@@ -982,3 +982,14 @@ The documentation-updated checkpoint `15a6864f241140f5e0fbde6e73438b6af30ddc79` 
 The failing PowerShell assertion reported that the activation marker object had no `ok` property. The test did not treat the marker as valid and the workflow remained red. The correction on code checkpoint `5acd9586d0329d030edf5c100f7d0795f1f5ef39` serializes the diagnostic result once while its compile-time anonymous type is available, writes that exact UTF-8 JSON string to both stdout and the package LocalState marker, and validates that the marker is a non-empty JSON object with the required `ok` and `probeOnly` fields before reading it. This preserves the integration assertion; it does not skip, fake or weaken it.
 
 Fresh CI and visual regression are required on the documentation-updated head created after this correction. The runs associated with `5acd958` are separate from the earlier failed run and must not be conflated. The MSIX experiment remains test-only: ephemeral self-signed publisher, hosted Windows runners, no Node launch, no authenticated IPC, no commercial trust, no privileged/runtime tamper-remediation proof and no physical-PC acceptance. Issues #104, #110, #140 and #141 remain open. PR #139 stays Draft.
+
+
+## 2026-11-29 — authenticated bootstrap handoff design
+
+- [x] Define a bounded, versioned, one-shot bootstrap-to-host frame contract and the OS peer-identity requirements in `native/windows/OfficeKit.Bootstrapper/HANDOFF_PROTOCOL.md`.
+- [x] Explicitly reject named-pipe/PID-only authentication, same-user-ACL-only trust and secrets sent over an unauthenticated channel.
+- [ ] Prove a documented Windows API method for the host to verify the actual creating process, stable process handle, executable image and package family identity.
+- [ ] Implement explicit inherited-handle allowlisting and the one-shot handoff only after the parent/child proof is reviewed.
+- [ ] Add and pass the adversarial direct-launch, same-user substitution, PID reuse, handle substitution, replay, malformed-frame and decoy-executable tests.
+
+The checked items are design/documentation work only. The diagnostic bootstrapper still does not launch Node, and the production resolver still derives System32 from inherited environment values. Issue #140 remains open; no production readiness is implied.
