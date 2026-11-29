@@ -101,6 +101,21 @@ jobs:
             $env:SystemRoot = $originalSystemRoot
             $env:WINDIR = $originalWindir
           }
+      - name: Build and run isolated process identity adversarial lab
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $project = "native/windows/OfficeKit.ProcessIdentityLab/OfficeKit.ProcessIdentityLab.csproj"
+          dotnet build $project --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw "process identity lab build failed" }
+
+          $dll = "native/windows/OfficeKit.ProcessIdentityLab/bin/Release/net8.0-windows/OfficeKit.ProcessIdentityLab.dll"
+          & dotnet $dll --parent-spoof-test
+          if ($LASTEXITCODE -ne 0) { throw "parent-process spoof demonstration failed" }
+
+          & dotnet $dll --handle-identity-test
+          if ($LASTEXITCODE -ne 0) { throw "duplicated process-handle identity test failed" }
+
       - name: Test MSIX prototype output-directory safety
         if: runner.os == 'Windows'
         shell: pwsh
