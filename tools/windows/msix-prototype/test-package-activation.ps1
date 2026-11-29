@@ -162,7 +162,18 @@ try {
         throw "prototype_msix_os_activation_marker_timeout"
     }
 
-    $probe = Get-Content -LiteralPath $marker.FullName -Raw | ConvertFrom-Json
+    $probeJson = Get-Content -LiteralPath $marker.FullName -Raw
+    if ([string]::IsNullOrWhiteSpace($probeJson)) {
+        throw "prototype_msix_activation_marker_empty"
+    }
+    $probe = ConvertFrom-Json -InputObject $probeJson -ErrorAction Stop
+    if ($null -eq $probe -or $probe -is [string] -or $probe -is [array]) {
+        throw "prototype_msix_activation_probe_not_object"
+    }
+    $probeProperties = @($probe.PSObject.Properties.Name)
+    if ($probeProperties -notcontains "ok" -or $probeProperties -notcontains "probeOnly") {
+        throw "prototype_msix_activation_probe_schema_invalid:$($probeProperties -join ',')"
+    }
     if ($probe.ok -ne $true -or $probe.probeOnly -ne $true) {
         throw "prototype_msix_activation_probe_failed"
     }

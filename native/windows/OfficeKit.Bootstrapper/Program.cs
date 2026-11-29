@@ -52,10 +52,11 @@ internal static class Program
                 processId = Environment.ProcessId
             };
 
+            var resultJson = JsonSerializer.Serialize(result);
             if (package.Status == "packaged")
-                WritePackageActivationMarker(result, package.FamilyName!);
+                WritePackageActivationMarker(resultJson, package.FamilyName!);
 
-            Console.WriteLine(JsonSerializer.Serialize(result));
+            Console.WriteLine(resultJson);
             return 0;
         }
         catch (Exception error)
@@ -175,7 +176,7 @@ internal static class Program
         return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static void WritePackageActivationMarker(object result, string packageFamilyName)
+    private static void WritePackageActivationMarker(string serializedResult, string packageFamilyName)
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (string.IsNullOrWhiteSpace(localAppData))
@@ -186,8 +187,9 @@ internal static class Program
 
         var markerName = $"bootstrap-probe-{Environment.ProcessId}-{DateTime.UtcNow.Ticks}.json";
         var markerPath = Path.Combine(localState, markerName);
+        var payload = Encoding.UTF8.GetBytes(serializedResult);
         using var stream = new FileStream(markerPath, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        JsonSerializer.Serialize(stream, result);
+        stream.Write(payload);
         stream.Flush(true);
     }
 
