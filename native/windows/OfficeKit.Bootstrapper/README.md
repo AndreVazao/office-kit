@@ -63,3 +63,8 @@ These checks apply only to this exact GitHub-hosted CI HEAD. They do not establi
 ## Validation rule for this documentation checkpoint
 
 A CI or visual result is attributable to a revision only when the workflow's `head_sha` equals the PR's current head SHA. Runs started by earlier sequential documentation commits are historical and must not be used to approve this revision.
+
+
+## Authenticated host handoff
+
+The proposed host handoff contract is documented in [HANDOFF_PROTOCOL.md](./HANDOFF_PROTOCOL.md). It is a design checkpoint only: the current executable remains a diagnostic probe and does not launch Node. A private inherited pipe is not considered authenticated by itself; the receiver must independently verify the creating process and package identity. No named-pipe/PID-only or same-user-ACL-only shortcut is accepted. Implementation remains blocked until the OS parent/child identity proof and adversarial tests are demonstrated.
