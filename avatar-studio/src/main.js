@@ -251,7 +251,7 @@ function makePhotoBrow(parent, hairMaterial, side, eyeX, faceWidth = 1) {
   const curve = new THREE.CatmullRomCurve3(points);
   const brow = addMesh(
     parent,
-    new THREE.TubeGeometry(curve, 20, 0.0065, 7, false),
+    new THREE.TubeGeometry(curve, 20, 0.0065 * faceWidth, 7, false),
     hairMaterial,
     [0, 0, 0],
     [1, 1, 1],
@@ -272,7 +272,7 @@ function makePhotoUpperEyelid(parent, skinMaterial, side, eyeX, faceWidth = 1) {
   const curve = new THREE.CatmullRomCurve3(points);
   const lid = addMesh(
     parent,
-    new THREE.TubeGeometry(curve, 18, 0.0042, 6, false),
+    new THREE.TubeGeometry(curve, 18, 0.0042 * faceWidth, 6, false),
     skinMaterial,
     [0, 0, 0],
     [1, 1, 1],
@@ -293,7 +293,7 @@ function makePhotoLowerEyelid(parent, skinMaterial, side, eyeX, faceWidth = 1) {
   const curve = new THREE.CatmullRomCurve3(points);
   const lid = addMesh(
     parent,
-    new THREE.TubeGeometry(curve, 16, 0.0032, 6, false),
+    new THREE.TubeGeometry(curve, 16, 0.0032 * faceWidth, 6, false),
     skinMaterial,
     [0, 0, 0],
     [1, 1, 1],
