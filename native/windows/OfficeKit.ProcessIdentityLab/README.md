@@ -1,0 +1,56 @@
+# Office Kit Windows process identity lab
+
+Status: isolated adversarial demonstration; not a production authentication library.
+Target: disposable Windows CI runners and disposable Windows VMs only.
+
+## Purpose
+
+This project demonstrates two Windows process-identity facts that must be reflected
+in the bootstrap design:
+
+1. `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` allows a creator to select a different
+   process as the child process's reported parent. The child reads
+   `InheritedFromUniqueProcessId` through `NtQueryInformationProcess` and the
+   test requires it to match the selected decoy process, not the actual creator.
+2. A duplicated live process handle continues to identify the same process object:
+   `GetProcessId` and `GetProcessTimes` are compared through both handles.
+
+Run on Windows with .NET 8:
+
+    dotnet run --project native/windows/OfficeKit.ProcessIdentityLab/OfficeKit.ProcessIdentityLab.csproj --configuration Release -- --parent-spoof-test
+    dotnet run --project native/windows/OfficeKit.ProcessIdentityLab/OfficeKit.ProcessIdentityLab.csproj --configuration Release -- --handle-identity-test
+
+The parent-spoof test starts a disposable same-user decoy process and creates a
+second child with the decoy selected via the documented process-thread attribute.
+The test writes its result to a unique temporary file and removes it afterward.
+The handle test duplicates a query-only handle to the current process and compares
+the PID and creation time returned through both handles.
+
+## Security interpretation
+
+A passing parent-spoof test is a negative security result: it demonstrates that
+the child-reported parent PID is not proof of the actual creator. It does not
+authenticate a bootstrapper or approve an IPC transport.
+
+A passing duplicated-handle test demonstrates stable object identity while the
+handle remains open. It does not prove that a received handle was supplied by a
+trusted bootstrapper, nor does it defeat a malicious same-user process that can
+create its own child and its own channel.
+
+This lab does not yet test arbitrary handle substitution, malicious handle
+duplication into another process, process injection/debug privileges, pipe
+squatting, same-user channel impersonation, package publisher trust, MSIX PICE
+runtime remediation, or actual bootstrapper-to-host IPC. Those remain explicit
+security gates. No result from this lab authorizes Node launch.
+
+## Isolation and safety
+
+- No production Office Kit host or backend is started.
+- No DGM-MAT or VST repository or adapter is modified.
+- No credentials, SQLite databases, publisher policy or package ACLs are opened.
+- The lab uses only a short-lived child process and a temporary result file.
+- Run only on Windows test machines; it is not a supported production component.
+
+The next design review must determine whether documented Windows APIs can
+authenticate the actual creator and constrain a same-user channel. If that cannot
+be proved, reject this handoff design and select a different trusted entry point.
