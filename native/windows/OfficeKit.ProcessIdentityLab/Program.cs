@@ -9,9 +9,8 @@ internal static class Program
     private const uint DuplicateSameAccess = 0x00000002;
     private const uint CreateNoWindow = 0x08000000;
     private const uint ExtendedStartupInfoPresent = 0x00080000;
-    private const nuint ProcThreadAttributeParentProcess = 0x00020000;
+    private static readonly nuint ProcThreadAttributeParentProcess = (nuint)0x00020000;
     private const int ProcessBasicInformation = 0;
-    private const int ErrorInsufficientBuffer = 122;
 
     private static int Main(string[] args)
     {
