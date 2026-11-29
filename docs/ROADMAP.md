@@ -946,3 +946,16 @@ The MSIX prototype build is being hardened to refuse filesystem roots, the repos
 - [ ] Keep MSI/MSIX selection and commercial distribution blocked until the complete lifecycle and edition-isolation matrix passes.
 
 Evidence checkpoint dc8c202e89db51be93fe51b319bcd60c6d92bbc8: CI 46150519236 and visual regression 46150519209 passed on the same SHA. This was an ephemeral self-signed hosted-runner experiment, not production signing or physical-device validation. Later documentation commits require fresh exact-head checks.
+
+
+## Exact-head evidence refresh — 2026-11-29
+
+Current PR #139 HEAD: `99535de77c77356bcb1b92c54bc90ea2b67b079a`.
+
+- Office Kit CI [#46156068893](https://github.com/AndreVazao/office-kit/actions/runs/46156068893): all four Ubuntu/Windows Node 22/26.13.1 matrix jobs passed. Both Windows jobs passed the MSIX output-directory safety checks, unsigned package build/unpack, ephemeral-certificate package signing/install/Shell activation, installed PICE process-trust-label inspection, write-handle denial check, native WinTrust/CNG tests and the Universal/DGM-MAT/VST portable bundle E2E tests.
+- Visual regression [#46156068879](https://github.com/AndreVazao/office-kit/actions/runs/46156068879): passed on the same exact HEAD.
+- The installed-package test reports `processTrustLabelAceVerified=true` and `packageExecutableWriteAccessDenied=true`. It deliberately reports `runtimeTamperBlockingVerified=false`: no offline/privileged package modification or Windows repair/remediation was simulated.
+- The MSIX entry point remains a diagnostic probe. It does not launch Node, authenticate a host process, or establish parent/child IPC. The production SystemRoot resolver still consumes inherited SystemRoot/WINDIR; a matching forged pair can still select a decoy root. Issue #140 remains open.
+- No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
+
+These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
