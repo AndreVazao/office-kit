@@ -78,6 +78,8 @@ jobs:
           $normal = (& dotnet $probeDll --probe | ConvertFrom-Json)
           if ($LASTEXITCODE -ne 0 -or -not $normal.ok) { throw "normal bootstrap probe failed" }
           if ($normal.packageIdentityStatus -ne "not_packaged") { throw "unexpected package identity on unpackaged CI runner" }
+          if ([string]::IsNullOrWhiteSpace([string]$normal.processImagePath)) { throw "unpackaged process image path missing" }
+          if ($normal.executableWithinPackage -ne $false) { throw "unpackaged process incorrectly reports package containment" }
 
           $originalSystemRoot = $env:SystemRoot
           $originalWindir = $env:WINDIR
@@ -88,6 +90,8 @@ jobs:
             $forged = (& dotnet $probeDll --probe | ConvertFrom-Json)
             if ($LASTEXITCODE -ne 0 -or -not $forged.ok) { throw "forged-environment bootstrap probe failed" }
             if ($forged.systemDirectory -ne $normal.systemDirectory) { throw "system directory changed under forged environment" }
+            if ($forged.processImagePath -ne $normal.processImagePath) { throw "process image path changed under forged environment" }
+            if ($forged.executableWithinPackage -ne $false) { throw "forged environment changed package containment result" }
             if ($forged.systemDirectory.StartsWith($decoyRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
               throw "system directory was derived from forged environment"
             }
