@@ -571,15 +571,23 @@ function buildHuman(config) {
   const lip = material("#754c4c");
   for (const side of [-1, 1]) {
     makePhotoEar(head, skin, earInner, side, faceWidth);
-    const eyeX = side * 0.083 * eyeSpacing;
-    ellipsoid(head, skin, [eyeX, 0.035, 0.171], [0.039, 0.021, 0.018], "Eye_Socket");
-    ellipsoid(head, eye, [eyeX, 0.035, 0.188], [0.027, 0.0135, 0.012], "Eye");
-    ellipsoid(head, iris, [eyeX, 0.035, 0.199], [0.0105, 0.0095, 0.006], "Iris");
-    ellipsoid(head, pupil, [eyeX, 0.035, 0.204], [0.0055, 0.007, 0.003], "Pupil");
+    // Keep eye spacing and cheek anchors proportional to the fitted face width.
+    // Without this coupling, widening the head moves its silhouette but leaves the
+    // orbital and cheek landmarks unnaturally close to the centre line.
+    const eyeX = side * 0.083 * eyeSpacing * faceWidth;
+    const eyeSocket = ellipsoid(head, skin, [eyeX, 0.035, 0.171], [0.039 * faceWidth, 0.021, 0.018], "Eye_Socket");
+    eyeSocket.userData.identityFeature = "orbital-volume";
+    const eyeMesh = ellipsoid(head, eye, [eyeX, 0.035, 0.188], [0.027 * faceWidth, 0.0135, 0.012], "Eye");
+    eyeMesh.userData.identityFeature = "eye-volume";
+    const irisMesh = ellipsoid(head, iris, [eyeX, 0.035, 0.199], [0.0105 * faceWidth, 0.0095, 0.006], "Iris");
+    irisMesh.userData.identityFeature = "iris-volume";
+    const pupilMesh = ellipsoid(head, pupil, [eyeX, 0.035, 0.204], [0.0055 * faceWidth, 0.007, 0.003], "Pupil");
+    pupilMesh.userData.identityFeature = "pupil-volume";
     makePhotoUpperEyelid(head, skin, side, eyeX);
     makePhotoBrow(head, hair, side, eyeX);
     makePhotoLowerEyelid(head, skin, side, eyeX);
-    ellipsoid(head, skin, [side * 0.118, -0.075, 0.145], [0.064, 0.055, 0.045], "Cheek");
+    const cheek = ellipsoid(head, skin, [side * 0.118 * faceWidth, -0.075, 0.145], [0.064 * faceWidth, 0.055, 0.045], "Cheek");
+    cheek.userData.identityFeature = "fitted-cheek-volume";
   }
   // Sculpted nose components preserve a tapered bridge and rounded tip in profile.
   makePhotoNose(head, skin, noseSize);
