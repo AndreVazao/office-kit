@@ -178,8 +178,8 @@ try {
     if ([string]::IsNullOrWhiteSpace([string]$probe.packageInstallPath)) {
         throw "prototype_msix_activation_package_path_missing"
     }
-    $expectedPackagePath = [System.IO.Path]::GetFullPath([string]$installed.InstallLocation).TrimEnd([char]92)
-    $actualPackagePath = [System.IO.Path]::GetFullPath([string]$probe.packageInstallPath).TrimEnd([char]92)
+    $expectedPackagePath = [System.IO.Path]::GetFullPath([string]$installed.InstallLocation).TrimEnd([char[]]@([char]92))
+    $actualPackagePath = [System.IO.Path]::GetFullPath([string]$probe.packageInstallPath).TrimEnd([char[]]@([char]92))
     if (-not [string]::Equals($actualPackagePath, $expectedPackagePath, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw "prototype_msix_activation_package_path_mismatch"
     }
