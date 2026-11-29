@@ -835,3 +835,16 @@ The MSIX prototype build is being hardened to refuse filesystem roots, the repos
 - CI checkpoint dc8c202e89db51be93fe51b319bcd60c6d92bbc8 passed Office Kit CI run 46150519236 on all four Ubuntu/Windows Node 22/26.13.1 jobs. The signed install/activation step passed on both Windows Node versions. Visual regression run 46150519209 passed on the same checkpoint.
 - Subsequent README formatting commit 7588a8e5d086084a4c845ef2ce3bec1cfa7fd7ba and this canonical documentation synchronization are later commits. The dc8c202 checks are historical for those later SHAs; exact-head CI and visual validation must be re-run and reported independently.
 - Evidence boundary: the certificate is ephemeral and self-signed, and the test runs on GitHub-hosted Windows runners. It does not establish commercial publisher trust, runtime PICE tamper blocking, production Node launch, authenticated parent/child IPC, CNG publisher-policy provisioning, upgrade/rollback/repair, full retained-data cleanup or physical-PC acceptance. Universal, DGM-MAT and VST are not production-ready from this experiment.
+
+
+## Exact-head evidence refresh — 2026-11-29
+
+Current PR #139 HEAD: `99535de77c77356bcb1b92c54bc90ea2b67b079a`.
+
+- Office Kit CI [#46156068893](https://github.com/AndreVazao/office-kit/actions/runs/46156068893): all four Ubuntu/Windows Node 22/26.13.1 matrix jobs passed. Both Windows jobs passed the MSIX output-directory safety checks, unsigned package build/unpack, ephemeral-certificate package signing/install/Shell activation, installed PICE process-trust-label inspection, write-handle denial check, native WinTrust/CNG tests and the Universal/DGM-MAT/VST portable bundle E2E tests.
+- Visual regression [#46156068879](https://github.com/AndreVazao/office-kit/actions/runs/46156068879): passed on the same exact HEAD.
+- The installed-package test reports `processTrustLabelAceVerified=true` and `packageExecutableWriteAccessDenied=true`. It deliberately reports `runtimeTamperBlockingVerified=false`: no offline/privileged package modification or Windows repair/remediation was simulated.
+- The MSIX entry point remains a diagnostic probe. It does not launch Node, authenticate a host process, or establish parent/child IPC. The production SystemRoot resolver still consumes inherited SystemRoot/WINDIR; a matching forged pair can still select a decoy root. Issue #140 remains open.
+- No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
+
+These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
