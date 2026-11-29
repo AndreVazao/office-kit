@@ -8,6 +8,7 @@ internal static class Program
     private const uint AppModelErrorNoPackage = 15700;
     private const int InitialSystemDirectoryCapacity = 260;
     private const int MaximumSystemDirectoryCapacity = 32768;
+    private const string PrototypePackageName = "AndreVazao.OfficeKit.BootstrapperPrototype";
 
     private static int Main(string[] args)
     {
@@ -21,6 +22,21 @@ internal static class Program
         {
             var systemDirectory = GetSystemDirectoryFromWindows();
             var package = GetCurrentPackageIdentity();
+            var processImagePath = GetCurrentProcessImagePath();
+            var packageInstallPath = package.Status == "packaged" ? GetCurrentPackagePath() : null;
+            var executableWithinPackage = packageInstallPath is not null &&
+                IsPathWithinDirectory(processImagePath, packageInstallPath);
+
+            if (package.Status == "packaged")
+            {
+                if (!package.FullName!.StartsWith(PrototypePackageName + "_", StringComparison.Ordinal))
+                    throw new InvalidOperationException("unexpected_package_full_name");
+                if (!package.FamilyName!.StartsWith(PrototypePackageName + "_", StringComparison.Ordinal))
+                    throw new InvalidOperationException("unexpected_package_family_name");
+                if (!executableWithinPackage)
+                    throw new InvalidOperationException("process_image_outside_package");
+            }
+
             var result = new
             {
                 ok = true,
@@ -29,6 +45,9 @@ internal static class Program
                 packageIdentityStatus = package.Status,
                 packageFullName = package.FullName,
                 packageFamilyName = package.FamilyName,
+                packageInstallPath,
+                processImagePath,
+                executableWithinPackage,
                 environmentAuthorityUsed = false,
                 processId = Environment.ProcessId
             };
@@ -106,6 +125,56 @@ internal static class Program
         return new PackageIdentity("packaged", fullNameBuffer.ToString(), familyName);
     }
 
+    private static string GetCurrentPackagePath()
+    {
+        uint pathLength = 0;
+        var status = GetCurrentPackagePathNative(ref pathLength, null);
+        if (status != ErrorInsufficientBuffer || pathLength == 0)
+            throw new InvalidOperationException($"package_path_query_failed:{status}");
+
+        var buffer = new StringBuilder(checked((int)pathLength));
+        var result = GetCurrentPackagePathNative(ref pathLength, buffer);
+        if (result != 0)
+            throw new InvalidOperationException($"package_path_read_failed:{result}");
+
+        var path = buffer.ToString();
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+            throw new InvalidOperationException("package_path_not_absolute");
+        return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    }
+
+    private static string GetCurrentProcessImagePath()
+    {
+        var capacity = InitialSystemDirectoryCapacity;
+        while (capacity <= MaximumSystemDirectoryCapacity)
+        {
+            var buffer = new StringBuilder(capacity);
+            var length = GetModuleFileNameW(IntPtr.Zero, buffer, (uint)buffer.Capacity);
+            if (length == 0)
+                throw new InvalidOperationException($"process_image_path_query_failed:{Marshal.GetLastWin32Error()}");
+
+            if (length < buffer.Capacity)
+            {
+                var path = buffer.ToString();
+                if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+                    throw new InvalidOperationException("process_image_path_not_absolute");
+                return Path.GetFullPath(path);
+            }
+
+            capacity = checked((int)length * 2);
+        }
+
+        throw new InvalidOperationException("process_image_path_too_long");
+    }
+
+    private static bool IsPathWithinDirectory(string candidatePath, string directoryPath)
+    {
+        var candidate = Path.GetFullPath(candidatePath);
+        var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directoryPath));
+        var prefix = directory + Path.DirectorySeparatorChar;
+        return candidate.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static void WritePackageActivationMarker(object result, string packageFamilyName)
     {
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -132,4 +201,10 @@ internal static class Program
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
     private static extern uint GetCurrentPackageFamilyName(ref uint packageFamilyNameLength, StringBuilder? packageFamilyName);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern uint GetCurrentPackagePathNative(ref uint packagePathLength, StringBuilder? packagePath);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetModuleFileNameW(IntPtr hModule, StringBuilder lpFilename, uint nSize);
 }
