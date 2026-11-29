@@ -60,3 +60,27 @@ The prototype must separately verify package publisher/signature and the executa
 The APIs above provide useful primitives, not a complete authentication proof. No claim is made that the creator relationship is solved. In particular, do not implement a PID-only fallback, trust a claimed parent PID, or accept a same-user ACL as the sole peer check.
 
 Until the native adversarial harness proves the complete relationship, the existing diagnostic bootstrapper must continue to exit without launching Node. The production resolver's inherited SystemRoot/WINDIR trust limitation remains open under issue #140. Installer provisioning (#104), commercial Authenticode validation (#110) and protected policy anti-replay (#141) remain independent gates.
+
+## Isolated adversarial lab checkpoint — 2026-11-29
+
+An isolated Windows-only experiment now exists under
+`native/windows/OfficeKit.ProcessIdentityLab/`. It is wired into the Windows
+CI job but has not yet produced exact-HEAD execution evidence.
+
+- `--parent-spoof-test` creates a disposable same-user decoy process, selects it
+  with the documented `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` attribute, and
+  checks the child's reported `InheritedFromUniqueProcessId`. This is intended
+  to demonstrate why a reported parent PID is not proof of the actual creator.
+  The child-side observation currently uses `NtQueryInformationProcess` for
+  test diagnostics only; it is not proposed as a production trust API.
+- `--handle-identity-test` duplicates a query-only handle to the current
+  process and compares `GetProcessId` and `GetProcessTimes` through both
+  handles. This tests stable identity of a live duplicated handle, not the
+  provenance of a handle received over IPC.
+
+The lab does not yet test arbitrary handle substitution, malicious handle
+duplication into another process, pipe/anonymous-channel impersonation or
+same-user IPC squatting. Those remain open. A passing run will demonstrate
+specific threat properties only and will not authenticate a bootstrapper or
+authorize Node launch. CI execution on the exact current PR HEAD is still
+required before reporting either experiment as passed.
