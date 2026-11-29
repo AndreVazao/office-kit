@@ -55,3 +55,8 @@ Code/test evidence checkpoint (before this documentation-only refresh): `99535de
 - No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
 
 These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
+
+
+## Validation rule for this documentation checkpoint
+
+A CI or visual result is attributable to a revision only when the workflow's `head_sha` equals the PR's current head SHA. Runs started by earlier sequential documentation commits are historical and must not be used to approve this revision.
