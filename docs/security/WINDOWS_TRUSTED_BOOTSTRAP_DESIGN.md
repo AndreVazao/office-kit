@@ -153,7 +153,6 @@ Code/test evidence checkpoint (before this documentation-only refresh): `99535de
 - No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
 
 These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
-undefined
 ## 2026-11-29 — real MSIX activation test failure and correction
 
 The documentation-updated checkpoint `15a6864f241140f5e0fbde6e73438b6af30ddc79` exposed a real Windows Node 26.13.1 failure in the signed MSIX activation integration step. CI [#46269700260](https://github.com/AndreVazao/office-kit/actions/runs/46269700260) failed only in the Windows Node 26.13.1 job; Ubuntu Node 22/26 and Windows Node 22 passed. Visual regression [#46269700240](https://github.com/AndreVazao/office-kit/actions/runs/46269700240) passed on the same failing code/documentation HEAD.
@@ -161,3 +160,12 @@ The documentation-updated checkpoint `15a6864f241140f5e0fbde6e73438b6af30ddc79` 
 The failing PowerShell assertion reported that the activation marker object had no `ok` property. The test did not treat the marker as valid and the workflow remained red. The correction on code checkpoint `5acd9586d0329d030edf5c100f7d0795f1f5ef39` serializes the diagnostic result once while its compile-time anonymous type is available, writes that exact UTF-8 JSON string to both stdout and the package LocalState marker, and validates that the marker is a non-empty JSON object with the required `ok` and `probeOnly` fields before reading it. This preserves the integration assertion; it does not skip, fake or weaken it.
 
 Fresh CI and visual regression are required on the documentation-updated head created after this correction. The runs associated with `5acd958` are separate from the earlier failed run and must not be conflated. The MSIX experiment remains test-only: ephemeral self-signed publisher, hosted Windows runners, no Node launch, no authenticated IPC, no commercial trust, no privileged/runtime tamper-remediation proof and no physical-PC acceptance. Issues #104, #110, #140 and #141 remain open. PR #139 stays Draft.
+
+
+## 2026-11-29 — authenticated bootstrap-to-host handoff contract
+
+Added `native/windows/OfficeKit.Bootstrapper/HANDOFF_PROTOCOL.md` as the detailed protocol/security contract. The design explicitly rejects a predictable named pipe, PID-only claims, caller-controlled environment/command-line identity, and a MAC key delivered over the same unauthenticated channel. A private inherited anonymous pipe is only a transport candidate; it is not itself an authenticator. The receiving host must independently verify the actual creating process, stable process handle, executable image and package family identity using a reviewed Windows API path before trusting any frame.
+
+The first frame is bounded to 16 KiB, versioned, one-shot, bound to installation ID and one explicit edition, and contains no arbitrary arguments or environment overrides. The host must reject malformed, replayed, duplicated, oversized or unverified state before opening SQLite, CNG publisher policy, credentials or adapters.
+
+This is a design decision and adversarial acceptance contract, not an implementation. No process handoff or IPC is wired into the probe or production host. If a documented, supported Windows API cannot establish the true creator relationship without a PID-only fallback, the transport design must be rejected rather than weakened. Issue #140 remains open.
