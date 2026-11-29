@@ -6,7 +6,9 @@ This project is an isolated, probe-only first slice for the trusted-bootstrap in
 
 - Calls the Windows API GetSystemDirectoryW directly to obtain the system directory.
 - Queries the current process package identity through GetCurrentPackageFullName and GetCurrentPackageFamilyName.
-- Emits one JSON record for CI and local inspection.
+- Queries the package install path through GetCurrentPackagePath and the running image path through GetModuleFileNameW.
+- For a packaged process, requires the expected prototype package name and verifies that the actual process image is inside the OS-reported package install directory.
+- Emits one JSON record for CI and local inspection, including the package path, process image path and containment result.
 - When activated with package identity, writes a uniquely named diagnostic marker to that package's LocalState directory. The marker lets the CI integration prove that Windows Shell activated the packaged executable rather than a directly invoked unpackaged copy.
 - Does not read SystemRoot, WINDIR, PATH, the current directory or command-line values as a source of system-directory authority.
 
@@ -22,9 +24,10 @@ The Windows CI additionally:
 2. Creates an ephemeral self-signed code-signing certificate whose subject matches the prototype manifest publisher.
 3. Imports the public certificate into the runner's Local Machine Trusted People store.
 4. Signs the MSIX, installs it with Add-AppxPackage, and activates it through the Windows Shell AppsFolder identity.
-5. Verifies the package full name/family name and the OS-derived System32 path reported by the packaged process.
-6. Verifies that the installed manifest still declares Package Integrity Enforcement.
-7. Uninstalls the package and removes the temporary certificate from the runner trust store.
+5. Verifies the package full name/family name, OS-derived System32 path, OS-reported package install path and actual process image path.
+6. Requires the running image to be the installed `OfficeKit.Bootstrapper.exe` inside that package directory.
+7. Verifies that the installed manifest still declares Package Integrity Enforcement.
+8. Uninstalls the package and removes the temporary certificate from the runner trust store.
 
 The signing key and trust entry are generated per CI job and are not repository secrets or production publisher credentials. The activation script uses Windows PowerShell 5.1 because the Appx deployment cmdlets are Windows PowerShell components. Local execution requires an elevated disposable Windows environment because the test temporarily writes to the Local Machine Trusted People store; cleanup is enforced in the script's finally block.
 
