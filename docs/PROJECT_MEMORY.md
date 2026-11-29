@@ -1,6 +1,6 @@
 # Office Kit — memória persistente do projeto
 
-Última atualização: 2026-11-27
+Última atualização: 2026-11-29
 
 ## Current global checkpoint — 2026-11-26 14:06 UTC
 
@@ -848,3 +848,16 @@ Code/test evidence checkpoint (before this documentation-only refresh): `99535de
 - No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
 
 These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
+
+
+## Exact-head evidence refresh — 2026-11-29 13:45 UTC
+
+- Main remains `027851c04ff1b23d239b90a06bfc4ef84aecf425`. The current PR #139 head is `f4714d1be24a2bf133f8c798cf9c61e3d07143ea`, 121 commits ahead and zero behind main; it remains open, mergeable and Draft.
+- Office Kit CI [#46257920993](https://github.com/AndreVazao/office-kit/actions/runs/46257920993) completed successfully on this exact HEAD in all four matrix jobs (Ubuntu/Windows, Node 22/26.13.1). The two Windows jobs executed the native WinTrust/CNG tests, MSIX output-directory safety checks, package build, ephemeral-certificate signing/install/Shell activation test, PICE process-trust-label inspection, write-handle denial, and Universal/DGM-MAT/VST portable bundle E2E checks. Linux jobs ran the core tests and source-package builds; Windows-only steps were skipped on Linux as intended.
+- Visual regression [#46257920981](https://github.com/AndreVazao/office-kit/actions/runs/46257920981) passed on the same exact HEAD; its Chromium responsive viewport render/check and screenshot upload steps completed successfully.
+- The latest commit on this HEAD is `f4714d1be24a2bf133f8c798cf9c61e3d07143ea` (`fix(msix): pass explicit separator array to path normalization`), correcting the PowerShell/.NET `TrimEnd` overload used by the package-path assertion.
+- The activation test uses a per-run self-signed development certificate and a disposable GitHub-hosted Windows runner. It verifies installed package identity, the PICE manifest declaration, presence of the Process Trust Label ACE and denial of a write handle from the ordinary CI process; it also checks package uninstall and temporary certificate cleanup. It explicitly does **not** claim runtime/privileged tamper blocking or production publisher trust.
+- The packaged .NET executable remains a diagnostic probe: it does not launch Node, authenticate a parent/child handoff, or establish IPC. The production resolver still has the inherited SystemRoot/WINDIR trust-root gap (#140); publisher-policy anti-replay remains unimplemented (#141). Installer/update/rollback/repair/uninstall and physical-PC acceptance remain open (#104/#110).
+- PR #108 remains isolated to `avatar-studio/`, exact HEAD `333be38ec587eff615ec0eb46faab0997c151052`, 235 commits ahead and 24 behind main. CI [#46156429646](https://github.com/AndreVazao/office-kit/actions/runs/46156429646) and visual regression [#46156429634](https://github.com/AndreVazao/office-kit/actions/runs/46156429634) passed on that exact SHA. Browser/GLB acceptance remains separate and pending.
+- Repository inventory at this checkpoint: 94 branch refs, two open PRs (#139 and #108), and ten open issues (#57, #58, #104, #109, #110, #121, #124, #140, #141, #142). Issues #104, #109, #110, #121, #124, #140, #141 and #142 remain production gates; #57 and #58 retain DGM-MAT/SQLite lifecycle work.
+- These results are GitHub-hosted CI evidence, not physical-PC acceptance, commercial publisher validation, live DGM-MAT/VST connectivity, or production readiness for any edition. Keep PR #139 Draft; do not merge on this evidence alone.

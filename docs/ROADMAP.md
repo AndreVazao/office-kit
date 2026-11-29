@@ -959,3 +959,18 @@ Code/test evidence checkpoint (before this documentation-only refresh): `99535de
 - No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
 
 These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
+
+## 2026-11-29 — installed MSIX activation milestone and remaining gates
+
+- [x] Sign the experimental MSIX with an ephemeral, per-job self-signed development certificate.
+- [x] Install with Add-AppxPackage and activate through the Windows Shell AppsFolder identity on both Windows Node matrix jobs.
+- [x] Verify package full/family identity and process image/package path from inside the packaged process.
+- [x] Inspect the installed PICE declaration and Process Trust Label ACE; verify the ordinary CI process cannot open the installed executable for writing.
+- [x] Uninstall the package and remove the temporary certificate trust entry on the hosted runners.
+- [ ] Prove runtime and privileged/offline package tamper blocking plus Windows repair/remediation.
+- [ ] Replace the diagnostic probe with a production launcher that establishes trusted OS-root provenance and authenticated Node/IPC handoff.
+- [ ] Provision the installation-scoped CNG publisher policy and protected anti-replay anchor atomically during install/update.
+- [ ] Complete per-edition signed install, upgrade, rollback, repair, retained-data and uninstall flows for Universal, DGM-MAT and VST.
+- [ ] Validate commercial publisher trust and the full certificate/revocation matrix on supported physical Windows PCs.
+
+Exact current-head evidence: PR #139 `f4714d1be24a2bf133f8c798cf9c61e3d07143ea`; CI [#46257920993](https://github.com/AndreVazao/office-kit/actions/runs/46257920993) and visual [#46257920981](https://github.com/AndreVazao/office-kit/actions/runs/46257920981) both passed on the same SHA. This is a hosted-runner integration milestone, not a production release.

@@ -652,3 +652,11 @@ Code/test evidence checkpoint (before this documentation-only refresh): `99535de
 - No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
 
 These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
+
+## 2026-11-29 — MSIX activation and trust-boundary evidence
+
+The isolated MSIX experiment now signs the prototype package with an ephemeral self-signed CI certificate, installs it through Windows package deployment, and activates the declared app through the Shell AppsFolder identity. The packaged process reports package full/family identity, its image path and package path using Windows APIs. The test verifies the installed manifest's PICE declaration, a Process Trust Label ACE on the package directory, and that the ordinary CI process cannot acquire a write handle to the installed bootstrapper executable. The package and temporary trust certificate are removed in the test cleanup.
+
+This is a real Windows package deployment/activation test on disposable GitHub-hosted runners. The ACL and write-handle checks do not prove privileged/offline tamper resistance, runtime PICE enforcement/remediation, or commercial publisher trust. The certificate is test-only. The probe exits after diagnostics; it does not launch Node, authenticate a child process or expose a production IPC capability. Package LocalState markers are test evidence only, never credentials or authorization tokens.
+
+PR #139 exact HEAD `f4714d1be24a2bf133f8c798cf9c61e3d07143ea` passed CI [#46257920993](https://github.com/AndreVazao/office-kit/actions/runs/46257920993) and visual regression [#46257920981](https://github.com/AndreVazao/office-kit/actions/runs/46257920981) on the same SHA. The production SystemRoot provenance gap (#140), publisher-policy anti-replay gap (#141), signed installer lifecycle (#104/#110), and physical-PC acceptance remain open.
