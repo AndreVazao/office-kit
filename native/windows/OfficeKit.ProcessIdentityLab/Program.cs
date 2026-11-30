@@ -60,13 +60,20 @@ internal static class Program
     {
         var executable = Environment.ProcessPath
             ?? throw new InvalidOperationException("current_executable_path_unavailable");
-        using var decoy = StartProcess(executable, "--sleep");
+        var entryAssembly = System.Reflection.Assembly.GetEntryAssembly()?.Location;
+        var isDotnetHost = string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet",
+            StringComparison.OrdinalIgnoreCase);
+        if (isDotnetHost && (string.IsNullOrWhiteSpace(entryAssembly) || !File.Exists(entryAssembly)))
+            throw new InvalidOperationException("entry_assembly_path_unavailable_for_dotnet_host");
+
+        using var decoy = StartProcess(executable, entryAssembly, isDotnetHost, "--sleep");
         using var decoyHandle = OpenProcessHandle(decoy.Id, ProcessCreateProcess);
         var resultPath = Path.Combine(Path.GetTempPath(), $"ok-parent-spoof-{Guid.NewGuid():N}.json");
 
         try
         {
-            using var child = StartChildWithSelectedParent(executable, resultPath, decoyHandle, out var childProcessId);
+            using var child = StartChildWithSelectedParent(executable, entryAssembly, isDotnetHost,
+                resultPath, decoyHandle, out var childProcessId);
             var waitResult = WaitForSingleObject(child, 15000);
             if (waitResult == WaitTimeout)
             {
@@ -134,17 +141,21 @@ internal static class Program
         return passed ? 0 : 1;
     }
 
-    private static Process StartProcess(string executable, string argument)
+    private static Process StartProcess(string executable, string? entryAssembly, bool isDotnetHost, string argument)
     {
-        var start = new ProcessStartInfo(executable, argument)
+        var start = new ProcessStartInfo(executable)
         {
             UseShellExecute = false,
             CreateNoWindow = true
         };
+        if (isDotnetHost)
+            start.ArgumentList.Add(entryAssembly!);
+        start.ArgumentList.Add(argument);
         return Process.Start(start) ?? throw new InvalidOperationException("decoy_process_start_failed");
     }
 
-    private static SafeKernelHandle StartChildWithSelectedParent(string executable, string resultPath, SafeKernelHandle selectedParent, out uint childProcessId)
+    private static SafeKernelHandle StartChildWithSelectedParent(string executable, string? entryAssembly,
+        bool isDotnetHost, string resultPath, SafeKernelHandle selectedParent, out uint childProcessId)
     {
         nuint attributeBytes = 0;
         _ = InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attributeBytes);
@@ -171,8 +182,9 @@ internal static class Program
                 },
                 AttributeList = attributeList
             };
-            var commandLine = new System.Text.StringBuilder(
-                $"\"{executable}\" --child \"{resultPath}\"");
+            var commandLine = new System.Text.StringBuilder(isDotnetHost
+                ? $"\"{executable}\" \"{entryAssembly}\" --child \"{resultPath}\""
+                : $"\"{executable}\" --child \"{resultPath}\"");
             if (!CreateProcessW(executable, commandLine, IntPtr.Zero, IntPtr.Zero, false,
                     ExtendedStartupInfoPresent | CreateNoWindow, IntPtr.Zero, null,
                     ref startup, out var processInfo))
