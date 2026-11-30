@@ -8,6 +8,8 @@ internal static class Program
     private const uint ProcessQueryLimitedInformation = 0x1000;
     private const uint DuplicateSameAccess = 0x00000002;
     private const uint CreateNoWindow = 0x08000000;
+    private const uint WaitObject0 = 0x00000000;
+    private const uint WaitTimeout = 0x00000102;
     private const uint ExtendedStartupInfoPresent = 0x00080000;
     private static readonly nuint ProcThreadAttributeParentProcess = (nuint)0x00020000;
     private const int ProcessBasicInformation = 0;
@@ -64,15 +66,22 @@ internal static class Program
 
         try
         {
-            using var child = StartChildWithSelectedParent(executable, resultPath, decoyHandle);
-            if (!child.WaitForExit(15000))
+            using var child = StartChildWithSelectedParent(executable, resultPath, decoyHandle, out var childProcessId);
+            var waitResult = WaitForSingleObject(child, 15000);
+            if (waitResult == WaitTimeout)
             {
-                TerminateProcess(child.Handle, 1);
+                TerminateProcess(child.DangerousGetHandle(), 1);
                 throw new InvalidOperationException("spoof_test_child_timeout");
             }
 
-            if (child.ExitCode != 0 || !File.Exists(resultPath))
-                throw new InvalidOperationException("spoof_test_child_failed");
+            if (waitResult != WaitObject0)
+                throw new InvalidOperationException($"spoof_test_wait_failed:{Marshal.GetLastWin32Error()}");
+
+            if (!GetExitCodeProcess(child, out var childExitCode))
+                throw new InvalidOperationException($"spoof_test_exit_code_failed:{Marshal.GetLastWin32Error()}");
+
+            if (childExitCode != 0 || !File.Exists(resultPath))
+                throw new InvalidOperationException($"spoof_test_child_failed:{childExitCode}:pid:{childProcessId}");
 
             using var document = JsonDocument.Parse(File.ReadAllText(resultPath));
             var reportedParent = document.RootElement.GetProperty("inheritedFromUniqueProcessId").GetUInt64();
@@ -135,7 +144,7 @@ internal static class Program
         return Process.Start(start) ?? throw new InvalidOperationException("decoy_process_start_failed");
     }
 
-    private static Process StartChildWithSelectedParent(string executable, string resultPath, SafeKernelHandle selectedParent)
+    private static SafeKernelHandle StartChildWithSelectedParent(string executable, string resultPath, SafeKernelHandle selectedParent, out uint childProcessId)
     {
         nuint attributeBytes = 0;
         _ = InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attributeBytes);
@@ -170,8 +179,8 @@ internal static class Program
                 throw new InvalidOperationException($"spoofed_child_create_failed:{Marshal.GetLastWin32Error()}");
 
             CloseHandle(processInfo.Thread);
-            CloseHandle(processInfo.Process);
-            return Process.GetProcessById(unchecked((int)processInfo.ProcessId));
+            childProcessId = processInfo.ProcessId;
+            return new SafeKernelHandle(processInfo.Process);
         }
         finally
         {
@@ -280,6 +289,12 @@ internal static class Program
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern uint WaitForSingleObject(SafeKernelHandle handle, uint milliseconds);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetExitCodeProcess(SafeKernelHandle process, out uint exitCode);
 
     [DllImport("ntdll.dll")]
     private static extern int NtQueryInformationProcess(IntPtr process, int informationClass,
