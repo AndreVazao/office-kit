@@ -92,3 +92,14 @@ Therefore:
 - issue #110 remains open for commercial publisher trust and the full certificate/revocation matrix;
 - issue #141 remains open for protected monotonic anti-replay state;
 - PR #139 must remain Draft until the implementation and adversarial tests pass on the exact same HEAD and physical-PC acceptance is complete.
+
+
+## Implemented parser slice — 2026-12-01
+
+`HandoffFrameProtocol` now implements a bounded frame decoder and a Windows CI self-test entry point. This is intentionally narrower than the envelope proposed above and does not change the transport decision.
+
+The implemented parser currently accepts exactly these JSON properties: `schemaVersion`, `operation`, `nonce`, `sequence`, `installationId`, `edition`, and `packageFamilyName`. It requires schema version 1, operation `start_host`, a 64-character hexadecimal nonce, initial sequence zero, a canonical GUID installation ID, one of the three known editions, and exact equality with the installation/edition/package-family values supplied by the caller. It rejects duplicate or unknown properties, invalid UTF-8, zero/oversized/truncated frames, trailing frame bytes and malformed JSON.
+
+The self-test now exercises 17 deterministic cases, including a valid frame and negative cases for duplicate/unknown fields, unsupported schema, unapproved operation, malformed nonce, wrong edition/install/package identity, non-zero sequence, trailing JSON/bytes, invalid lengths and invalid UTF-8. Both Windows Node matrix jobs execute this test.
+
+**Security boundary:** the nonce is format-checked only; this parser does not generate entropy, maintain replay state, authenticate a sender, validate a process handle, establish parent/child provenance, provide an IPC transport, or launch Node. The sequence-zero check is not an anti-replay mechanism by itself. The JSON schema here is a parser test contract, not yet the final production envelope described in the design above. Keep the bootstrapper probe-only and keep PR #139 Draft until the independent OS peer-authentication proof, transport, replay protection and end-to-end adversarial tests exist.
