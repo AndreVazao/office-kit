@@ -123,6 +123,9 @@ jobs:
           & dotnet $dll --handle-identity-test
           if ($LASTEXITCODE -ne 0) { throw "duplicated process-handle identity test failed" }
 
+          & dotnet $dll --handle-substitution-test
+          if ($LASTEXITCODE -ne 0) { throw "substituted process-handle identity test failed" }
+
       - name: Test MSIX prototype output-directory safety
         if: runner.os == 'Windows'
         shell: pwsh
