@@ -19,6 +19,7 @@ Run on Windows with .NET 8:
 
     dotnet run --project native/windows/OfficeKit.ProcessIdentityLab/OfficeKit.ProcessIdentityLab.csproj --configuration Release -- --parent-spoof-test
     dotnet run --project native/windows/OfficeKit.ProcessIdentityLab/OfficeKit.ProcessIdentityLab.csproj --configuration Release -- --handle-identity-test
+    dotnet run --project native/windows/OfficeKit.ProcessIdentityLab/OfficeKit.ProcessIdentityLab.csproj --configuration Release -- --handle-substitution-test
 
 The parent-spoof test starts a disposable same-user decoy process and creates a
 second child with the decoy selected via the documented process-thread attribute.
@@ -37,11 +38,7 @@ handle remains open. It does not prove that a received handle was supplied by a
 trusted bootstrapper, nor does it defeat a malicious same-user process that can
 create its own child and its own channel.
 
-This lab does not yet test arbitrary handle substitution, malicious handle
-duplication into another process, process injection/debug privileges, pipe
-squatting, same-user channel impersonation, package publisher trust, MSIX PICE
-runtime remediation, or actual bootstrapper-to-host IPC. Those remain explicit
-security gates. No result from this lab authorizes Node launch.
+The substitution case proves only that a valid handle can identify the wrong process object if the receiver accepts an untrusted handle. It does not test a real IPC-received handle, malicious handle duplication into another process, process injection/debug privileges, pipe squatting, same-user channel impersonation, package publisher trust, MSIX PICE runtime remediation, or actual bootstrapper-to-host IPC. Those remain explicit security gates. No result from this lab authorizes Node launch.
 
 ## Isolation and safety
 
