@@ -101,6 +101,13 @@ jobs:
             $env:SystemRoot = $originalSystemRoot
             $env:WINDIR = $originalWindir
           }
+      - name: Validate strict bootstrap handoff frame protocol
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $probeDll = "native/windows/OfficeKit.Bootstrapper/bin/Release/net8.0-windows/OfficeKit.Bootstrapper.dll"
+          & dotnet $probeDll --protocol-self-test
+          if ($LASTEXITCODE -ne 0) { throw "strict handoff frame protocol tests failed" }
       - name: Build and run isolated process identity adversarial lab
         if: runner.os == 'Windows'
         shell: pwsh
