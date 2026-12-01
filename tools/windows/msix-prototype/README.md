@@ -24,9 +24,9 @@ The separate CI integration test
 `tools/windows/msix-prototype/test-package-activation.ps1 -PackagePath <path>`
 creates a short-lived self-signed development certificate matching the manifest
 publisher, exports and imports its public certificate into the disposable
-runner's `LocalMachine\\TrustedPeople` store, signs the MSIX with SignTool,
+runner's `LocalMachine\TrustedPeople` store, signs the MSIX with SignTool,
 installs it with `Add-AppxPackage`, and activates the declared application
-through Windows Shell's `shell:AppsFolder\\<PackageFamilyName>!OfficeKitBootstrapper`
+through Windows Shell's `shell:AppsFolder\<PackageFamilyName>!OfficeKitBootstrapper`
 identity. It then verifies the process/package identity and OS-derived system
 directory before uninstalling the package and removing the temporary certificate
 from both certificate stores.

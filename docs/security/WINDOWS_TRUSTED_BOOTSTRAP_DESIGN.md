@@ -2,7 +2,7 @@
 
 Status: signed MSIX install/activation prototype tested on disposable Windows CI runners; trusted production bootstrap and authenticated host handoff not implemented.  
 Related: #104, #110, #140, #141, PR #139.  
-Last reviewed: 2026-11-27.
+Last reviewed: 2026-12-01.
 
 ## Decision summary
 

@@ -5,7 +5,7 @@ O roteiro é faseado por risco e evidência. Uma fase só fica concluída quando
 ## Current global checkpoint — 2026-12-01 13:03 UTC
 
 - Main remains `027851c04ff1b23d239b90a06bfc4ef84aecf425`; its recorded CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on that exact SHA.
-- PR #139 pre-documentation HEAD `d161d80273787470d3e7a108e90e3325398745fb): CI [#46456959661](https://github.com/AndreVazao/office-kit/actions/runs/46456959661) passed all four Linux/Windows Node 22/26.13.1 jobs; visual [#46456959708](https://github.com/AndreVazao/office-kit/actions/runs/46456959708) passed on the same SHA.
+- PR #139 pre-documentation HEAD `d161d80273787470d3e7a108e90e3325398745fb`: CI [#46456959661](https://github.com/AndreVazao/office-kit/actions/runs/46456959661) passed all four Linux/Windows Node 22/26.13.1 jobs; visual [#46456959708](https://github.com/AndreVazao/office-kit/actions/runs/46456959708) passed on the same SHA.
 - [x] Build and structurally inspect the unsigned MSIX prototype.
 - [x] In disposable Windows CI runners, sign the prototype with an ephemeral self-signed certificate, temporarily trust it, install it, activate the declared entry point through Windows Shell, verify package identity and OS-derived System32, inspect PICE declaration/trust-label ACL and write-handle denial, then remove package and certificate.
 - [ ] Demonstrate runtime PICE hash-tamper blocking and recovery on every supported Windows target. Current test explicitly reports `runtimeTamperBlockingVerified=false`.
