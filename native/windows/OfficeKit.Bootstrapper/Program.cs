@@ -12,9 +12,12 @@ internal static class Program
 
     private static int Main(string[] args)
     {
+        if (args.Length == 1 && string.Equals(args[0], "--protocol-self-test", StringComparison.Ordinal))
+            return HandoffFrameProtocol.RunSelfTest();
+
         if (args.Length > 1 || (args.Length == 1 && !string.Equals(args[0], "--probe", StringComparison.Ordinal)))
         {
-            Console.Error.WriteLine("usage: OfficeKit.Bootstrapper [--probe]");
+            Console.Error.WriteLine("usage: OfficeKit.Bootstrapper [--probe | --protocol-self-test]");
             return 64;
         }
 
