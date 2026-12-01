@@ -1,6 +1,6 @@
 # Windows trusted bootstrap and host-process boundary
 
-Status: isolated probe prototype implemented; MSIX activation and trusted bootstrap not implemented.  
+Status: signed MSIX install/activation prototype tested on disposable Windows CI runners; trusted production bootstrap and authenticated host handoff not implemented.  
 Related: #104, #110, #140, #141, PR #139.  
 Last reviewed: 2026-11-27.
 
@@ -176,3 +176,16 @@ This is a design decision and adversarial acceptance contract, not an implementa
 The companion research note `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md` inventories Windows APIs for querying image/package identity and process lifetime through a process handle, plus explicit inherited-handle allowlisting. It distinguishes those primitives from proof of the actual creator relationship. In particular, PID/parent-process attributes, an inherited pipe, a nonce or a same-user ACL do not independently authenticate the peer.
 
 This is not a transport approval or implementation. No process handoff or IPC is wired into the probe or production host. The next gate is an isolated native adversarial harness; if supported Windows APIs cannot establish the complete creator relationship, reject the proposed transport rather than weakening the checks. Issue #140 remains open.
+
+
+## 2026-12-01 — signed MSIX activation and process-identity lab checkpoint
+
+The exact code/test HEAD before this documentation refresh was `d161d80273787470d3e7a108e90e3325398745fb`. CI [#46456959661](https://github.com/AndreVazao/office-kit/actions/runs/46456959661) passed all four Linux/Windows Node 22/26.13.1 jobs, and visual regression [#46456959708](https://github.com/AndreVazao/office-kit/actions/runs/46456959708) passed on the same SHA.
+
+Both Windows jobs completed the MSIX activation test. The build step emits an unsigned package; the separate activation test creates an ephemeral self-signed certificate, imports its public certificate into the disposable runner's Local Machine Trusted People store, signs the package, installs it with Add-AppxPackage, activates the AppsFolder application through Windows Shell, verifies package full/family identity, install path, process image path and GetSystemDirectoryW output, inspects the installed PICE declaration and Process Trust Label ACE, verifies that the ordinary CI process cannot obtain a write handle to the protected bootstrapper executable, then removes the package and temporary certificate.
+
+The test explicitly reports `runtimeTamperBlockingVerified=false` and `productionPublisherTrustVerified=false`. It does not modify a protected package file offline/with privilege, observe Windows hash-tamper blocking or exercise repair/remediation. The certificate is ephemeral and self-signed; this is not commercial publisher trust or a clean-target deployment test. The probe remains diagnostic-only and does not launch Node or implement parent/child IPC.
+
+The isolated `OfficeKit.ProcessIdentityLab` passes two adversarial demonstrations: a selected parent-process attribute can change the child-reported inherited parent PID, and a duplicated live process handle continues to identify the same process object. These results explain why PID/parent attributes are not creator authentication. They do not prove an authenticated bootstrapper-to-host relationship or approve an IPC transport.
+
+The production `windows-system-executable.mjs` still derives its root from inherited `SystemRoot`/`WINDIR`; matching forged values can select a decoy root. Issue #140 remains open. The default monotonic anchor provider is unsupported and no protected policy-version/hash high-water mark is present; issue #141 remains open. No Node launch, authenticated IPC, commercial publisher trust, physical-PC acceptance, full installer lifecycle or anti-replay guarantee is claimed. PR #139 remains Draft.

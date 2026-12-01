@@ -2,7 +2,23 @@
 
 O roteiro é faseado por risco e evidência. Uma fase só fica concluída quando os seus critérios são verificados; percentagens não substituem testes.
 
-## Global checkpoint — 2026-11-26 14:06 UTC
+## Current global checkpoint — 2026-12-01 13:03 UTC
+
+- Main remains `027851c04ff1b23d239b90a06bfc4ef84aecf425`; its recorded CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on that exact SHA.
+- PR #139 pre-documentation HEAD `d161d80273787470d3e7a108e90e3325398745fb): CI [#46456959661](https://github.com/AndreVazao/office-kit/actions/runs/46456959661) passed all four Linux/Windows Node 22/26.13.1 jobs; visual [#46456959708](https://github.com/AndreVazao/office-kit/actions/runs/46456959708) passed on the same SHA.
+- [x] Build and structurally inspect the unsigned MSIX prototype.
+- [x] In disposable Windows CI runners, sign the prototype with an ephemeral self-signed certificate, temporarily trust it, install it, activate the declared entry point through Windows Shell, verify package identity and OS-derived System32, inspect PICE declaration/trust-label ACL and write-handle denial, then remove package and certificate.
+- [ ] Demonstrate runtime PICE hash-tamper blocking and recovery on every supported Windows target. Current test explicitly reports `runtimeTamperBlockingVerified=false`.
+- [ ] Provision and validate the commercial publisher chain and installation-scoped signed policy through the actual installer/update path.
+- [ ] Implement and adversarially validate authenticated bootstrap-to-host handoff; no Node launch or IPC is implemented.
+- [ ] Replace the production SystemRoot/WINDIR-derived resolver with a proven native trust boundary (#140).
+- [ ] Implement protected, crash-safe publisher-policy anti-replay anchoring (#141); the default anchor provider remains unsupported.
+- PR #108 remains at `2419786db75619376ea7a9e7ae1505abbe53d95d`, 242 ahead/24 behind current main; its CI #46320367641 and visual #46320367628 passed on that exact SHA. Manual Avatar Studio acceptance remains outstanding.
+- Inventory: 94 branches, two open PRs and ten open issues. Main branch protection remains absent; issue #142 is open.
+- Universal remains backend-neutral; DGM-MAT and VST keep separate adapters, session providers, credentials and installation data. No production readiness is claimed for any edition.
+
+
+## Historical checkpoint — 2026-11-26 14:06 UTC (superseded by 2026-12-01)
 
 - Main `027851c04ff1b23d239b90a06bfc4ef84aecf425`: push CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual regression [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on that exact SHA.
 - The last code-changing checkpoint in PR #139, `26dcb98a2abbe2143615dd2182e4e71ea9903eb1`, passed CI [#45834056733](https://github.com/AndreVazao/office-kit/actions/runs/45834056733) in all four Linux/Windows Node 22/26.13.1 jobs and visual regression [#45834056699](https://github.com/AndreVazao/office-kit/actions/runs/45834056699). The previous Windows Node 22 timeout was investigated and corrected without disabling the native test. A later documentation-only commit changes the PR head and must receive its own exact-head checks.

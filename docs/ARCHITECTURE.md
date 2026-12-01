@@ -2,6 +2,14 @@
 
 Este documento define as fronteiras técnicas. É intencionalmente agnóstico quanto ao framework final até que um protótipo seja medido em dispositivos reais.
 
+## Current product and Windows trust checkpoint — 2026-12-01
+
+- **Universal:** remains a backend-neutral edition. It must not import DGM-MAT/VST adapters, session providers or credentials.
+- **DGM-MAT:** retains its own adapter, consented local session/bootstrap and CNG secret-vault composition. Live backend and physical recovery acceptance remain open (#57).
+- **VST:** retains its own read-only adapter and memory-only session token boundary. Remote Tailscale transport remains disabled (#124); PAPER controls remain disabled until the backend enforces the condition atomically (#121).
+- **Windows package experiment:** PR #139 HEAD `d161d80273787470d3e7a108e90e3325398745fb` passed CI #46456959661 and visual #46456959708. Both Windows jobs signed the prototype with an ephemeral self-signed certificate, installed and activated it through Windows Shell, checked package identity and the OS-derived system directory, inspected the PICE declaration/trust-label ACL and verified ordinary-process write denial.
+- These tests do not prove commercial publisher trust, runtime PICE hash-tamper remediation, authenticated Node handoff, anti-replay, production update/rollback/repair/uninstall, or physical-device acceptance. The probe does not launch Node. The production resolver still trusts inherited SystemRoot/WINDIR; issue #140 remains open.
+
 ## 1. Regra de independência
 
 O backend anfitrião é o sistema autoritativo e corre no seu próprio ciclo de vida. O Office Kit é um consumidor de eventos/estados e um emissor opcional de comandos explicitamente autorizados. O backend deve funcionar se o Office Kit nunca for instalado.
