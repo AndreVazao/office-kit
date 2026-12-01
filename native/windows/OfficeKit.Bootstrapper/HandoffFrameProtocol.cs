@@ -108,13 +108,20 @@ internal static class HandoffFrameProtocol
             ("valid", Frame(valid), true),
             ("duplicate-property", Frame(valid.Replace("\"sequence\":0", "\"sequence\":0,\"sequence\":0", StringComparison.Ordinal)), false),
             ("unknown-property", Frame(valid[..^1] + ",\"extra\":true}"), false),
+            ("wrong-schema", Frame(valid.Replace("\"schemaVersion\":1", "\"schemaVersion\":2", StringComparison.Ordinal)), false),
+            ("wrong-operation", Frame(valid.Replace("start_host", "run_command", StringComparison.Ordinal)), false),
+            ("invalid-nonce", Frame(valid.Replace(nonce, "not-a-cryptographic-nonce", StringComparison.Ordinal)), false),
             ("wrong-edition", Frame(valid.Replace("\"universal\"", "\"vst\"", StringComparison.Ordinal)), false),
-            ("wrong-installation", Frame(valid.Replace(installationId.ToString("D"), Guid.NewGuid().ToString("D"), StringComparison.Ordinal)), false),
+            ("wrong-installation", Frame(valid.Replace(installationId.ToString("D"), Guid.Parse("d2c4d2a4-6b16-4f3d-8f4a-9e6d0f0b4a11").ToString("D"), StringComparison.Ordinal)), false),
+            ("wrong-package-family", Frame(valid.Replace(family, "OtherPackage_1234567890abc", StringComparison.Ordinal)), false),
             ("replayed-sequence", Frame(valid.Replace("\"sequence\":0", "\"sequence\":1", StringComparison.Ordinal)), false),
             ("trailing-json", Frame(valid + "{}"), false),
+            ("trailing-frame-bytes", Frame(valid).Concat(new byte[] { 0 }).ToArray(), false),
             ("truncated-prefix", new byte[] { 1, 2 }, false),
+            ("zero-length", Prefix(0, Array.Empty<byte>()), false),
             ("oversized-length", Prefix(MaximumPayloadBytes + 1, new byte[] { 0 }), false),
-            ("truncated-payload", Prefix(20, Encoding.UTF8.GetBytes("{}")), false)
+            ("truncated-payload", Prefix(20, Encoding.UTF8.GetBytes("{}")), false),
+            ("invalid-utf8", Prefix(1, new byte[] { 0xff }), false)
         };
 
         foreach (var check in checks)
