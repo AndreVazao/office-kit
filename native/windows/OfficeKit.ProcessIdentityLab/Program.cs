@@ -41,7 +41,10 @@ internal static class Program
             if (args.Length == 1 && args[0] == "--handle-identity-test")
                 return RunHandleIdentityTest();
 
-            Console.Error.WriteLine("usage: OfficeKit.ProcessIdentityLab --parent-spoof-test | --handle-identity-test");
+            if (args.Length == 1 && args[0] == "--handle-substitution-test")
+                return RunHandleSubstitutionTest();
+
+            Console.Error.WriteLine("usage: OfficeKit.ProcessIdentityLab --parent-spoof-test | --handle-identity-test | --handle-substitution-test");
             return 64;
         }
         catch (Exception error)
@@ -139,6 +142,43 @@ internal static class Program
             conclusion = "A live duplicated process handle retains the same process object; reducing it to a PID and reopening later is not equivalent."
         }));
         return passed ? 0 : 1;
+    }
+
+
+    private static int RunHandleSubstitutionTest()
+    {
+        var executable = Environment.ProcessPath
+            ?? throw new InvalidOperationException("current_executable_path_unavailable");
+        var entryAssembly = System.Reflection.Assembly.GetEntryAssembly()?.Location;
+        var isDotnetHost = string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet",
+            StringComparison.OrdinalIgnoreCase);
+        if (isDotnetHost && (string.IsNullOrWhiteSpace(entryAssembly) || !File.Exists(entryAssembly)))
+            throw new InvalidOperationException("entry_assembly_path_unavailable_for_dotnet_host");
+
+        using var decoy = StartProcess(executable, entryAssembly, isDotnetHost, "--sleep");
+        using var expectedCurrentProcess = OpenProcessHandle(Environment.ProcessId, ProcessQueryLimitedInformation);
+        using var substitutedHandle = OpenProcessHandle(decoy.Id, ProcessQueryLimitedInformation);
+
+        var expectedPid = GetProcessId(expectedCurrentProcess);
+        var substitutedPid = GetProcessId(substitutedHandle);
+        var expectedCreation = GetCreationTime(expectedCurrentProcess);
+        var substitutedCreation = GetCreationTime(substitutedHandle);
+        var correctlyRejected = substitutedPid != expectedPid || substitutedCreation != expectedCreation;
+
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            test = "substituted_process_handle_identity",
+            passed = correctlyRejected,
+            expectedProcessId = expectedPid,
+            substitutedHandleProcessId = substitutedPid,
+            creationTimesMatch = expectedCreation == substitutedCreation,
+            conclusion = correctlyRejected
+                ? "PASS: a valid process handle can refer to a different process object; the receiver must compare the live handle identity with independently established expectations."
+                : "FAIL: the decoy handle unexpectedly matched the expected process identity"
+        }));
+
+        try { if (!decoy.HasExited) decoy.Kill(entireProcessTree: true); } catch { }
+        return correctlyRejected ? 0 : 1;
     }
 
     private static Process StartProcess(string executable, string? entryAssembly, bool isDotnetHost, string argument)
