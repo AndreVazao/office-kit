@@ -5,7 +5,7 @@ Target: disposable Windows CI runners and disposable Windows VMs only.
 
 ## Purpose
 
-This project demonstrates two Windows process-identity facts that must be reflected
+This project demonstrates three Windows process-identity facts that must be reflected
 in the bootstrap design:
 
 1. `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` allows a creator to select a different
@@ -14,6 +14,9 @@ in the bootstrap design:
    test requires it to match the selected decoy process, not the actual creator.
 2. A duplicated live process handle continues to identify the same process object:
    `GetProcessId` and `GetProcessTimes` are compared through both handles.
+3. A separately opened, valid same-user process handle can identify a different process
+   object; the receiver must compare the live handle identity with independently
+   established expectations rather than accepting an arbitrary valid handle.
 
 Run on Windows with .NET 8:
 
@@ -25,7 +28,9 @@ The parent-spoof test starts a disposable same-user decoy process and creates a
 second child with the decoy selected via the documented process-thread attribute.
 The test writes its result to a unique temporary file and removes it afterward.
 The handle test duplicates a query-only handle to the current process and compares
-the PID and creation time returned through both handles.
+the PID and creation time returned through both handles. The substitution test starts
+a disposable same-user decoy, opens a query-only handle to it, and proves its PID and
+creation time differ from the expected current-process identity.
 
 ## Security interpretation
 
