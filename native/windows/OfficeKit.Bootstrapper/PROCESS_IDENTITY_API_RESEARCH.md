@@ -84,3 +84,10 @@ same-user IPC squatting. Those remain open. A passing run will demonstrate
 specific threat properties only and will not authenticate a bootstrapper or
 authorize Node launch. CI execution on the exact current PR HEAD is still
 required before reporting either experiment as passed.
+
+
+## Expanded handle substitution checkpoint — 2026-12-01
+
+The isolated lab now includes `--handle-substitution-test`. It starts a disposable same-user decoy process, opens a query-only process handle to that decoy, and compares the handle's `GetProcessId` and `GetProcessTimes` values against the independently selected current-process identity. The test passes only when the valid handle is shown to identify a different process object.
+
+This is a negative demonstration of why “a valid process handle was received” is not enough. It does **not** simulate an IPC-received handle, prove who supplied it, test cross-process handle duplication, or authenticate a same-user channel. The Windows CI invokes this case alongside the existing parent-PID spoof and duplicated-handle identity tests. Exact-HEAD Windows results are required before treating the new case as validated.
