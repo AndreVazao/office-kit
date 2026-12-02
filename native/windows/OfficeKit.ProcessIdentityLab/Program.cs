@@ -69,18 +69,24 @@ internal static class Program
         if (isDotnetHost && (string.IsNullOrWhiteSpace(entryAssembly) || !File.Exists(entryAssembly)))
             throw new InvalidOperationException("entry_assembly_path_unavailable_for_dotnet_host");
 
-        using var decoy = StartProcess(executable, entryAssembly, isDotnetHost, "--sleep");
-        using var decoyHandle = OpenProcessHandle(decoy.Id, ProcessCreateProcess);
         var resultPath = Path.Combine(Path.GetTempPath(), $"ok-parent-spoof-{Guid.NewGuid():N}.json");
+        using var decoy = StartProcess(executable, entryAssembly, isDotnetHost, "--sleep");
 
         try
         {
+            using var decoyHandle = OpenProcessHandle(decoy.Id, ProcessCreateProcess);
             using var child = StartChildWithSelectedParent(executable, entryAssembly, isDotnetHost,
                 resultPath, decoyHandle, out var childProcessId);
             var waitResult = WaitForSingleObject(child, 15000);
             if (waitResult == WaitTimeout)
             {
-                TerminateProcess(child.DangerousGetHandle(), 1);
+                var terminated = TerminateProcess(child.DangerousGetHandle(), 1);
+                var terminationWait = WaitForSingleObject(child, 5000);
+                if (terminationWait != WaitObject0)
+                {
+                    throw new InvalidOperationException(
+                        $"spoof_test_child_termination_unconfirmed:{terminated}:{terminationWait}:{Marshal.GetLastWin32Error()}");
+                }
                 throw new InvalidOperationException("spoof_test_child_timeout");
             }
 
@@ -113,7 +119,15 @@ internal static class Program
         finally
         {
             try { File.Delete(resultPath); } catch { }
-            try { if (!decoy.HasExited) decoy.Kill(entireProcessTree: true); } catch { }
+            try
+            {
+                if (!decoy.HasExited)
+                {
+                    decoy.Kill(entireProcessTree: true);
+                    _ = decoy.WaitForExit(5000);
+                }
+            }
+            catch { }
         }
     }
 
