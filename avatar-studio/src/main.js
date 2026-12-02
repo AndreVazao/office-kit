@@ -802,6 +802,7 @@ function renderCharacter() {
   character = config.preset === "robot" ? buildRobot(config) : buildHuman(config);
   scene.add(character);
   avatarRig = createAvatarRig(character);
+  rigStartTime = performance.now() / 1000;
   const qualityMetrics = attachAvatarQualityMetadata(character, "avatar-studio");
   const qualityFits = evaluateAvatarQuality(qualityMetrics);
   $("quality-triangles").textContent = qualityMetrics.triangles.toLocaleString("pt-PT");
