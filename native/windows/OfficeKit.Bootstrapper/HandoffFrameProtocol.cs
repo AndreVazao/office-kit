@@ -114,7 +114,7 @@ internal static class HandoffFrameProtocol
             ("wrong-edition", Frame(valid.Replace("\"universal\"", "\"vst\"", StringComparison.Ordinal)), false),
             ("wrong-installation", Frame(valid.Replace(installationId.ToString("D"), Guid.Parse("d2c4d2a4-6b16-4f3d-8f4a-9e6d0f0b4a11").ToString("D"), StringComparison.Ordinal)), false),
             ("wrong-package-family", Frame(valid.Replace(family, "OtherPackage_1234567890abc", StringComparison.Ordinal)), false),
-            ("replayed-sequence", Frame(valid.Replace("\"sequence\":0", "\"sequence\":1", StringComparison.Ordinal)), false),
+            ("nonzero-initial-sequence", Frame(valid.Replace("\"sequence\":0", "\"sequence\":1", StringComparison.Ordinal)), false),
             ("trailing-json", Frame(valid + "{}"), false),
             ("trailing-frame-bytes", Frame(valid).Concat(new byte[] { 0 }).ToArray(), false),
             ("truncated-prefix", new byte[] { 1, 2 }, false),
@@ -149,7 +149,8 @@ internal static class HandoffFrameProtocol
             passed = true,
             cases = checks.Count,
             rejectedCases = checks.Count(c => !c.Accepted),
-            note = "Frame validation only; this does not authenticate the sender or provide an IPC transport."
+            replayProtectionImplemented = false,
+            note = "Frame validation only. The nonce is format-checked, not generated or authenticated; this stateless parser accepts an identical valid frame repeatedly and does not provide replay protection, sender authentication or an IPC transport."
         }));
         return 0;
     }
