@@ -786,6 +786,7 @@ function readConfig() {
 function renderCharacter() {
   const config = readConfig();
   currentPreset = config.preset;
+  avatarRig?.skeleton?.dispose();
   scene.remove(character);
   const geometries = new Set();
   const materials = new Set();
