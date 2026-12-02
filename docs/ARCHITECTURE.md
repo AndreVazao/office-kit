@@ -2,7 +2,18 @@
 
 Este documento define as fronteiras técnicas. É intencionalmente agnóstico quanto ao framework final até que um protótipo seja medido em dispositivos reais.
 
-## Current product and Windows trust checkpoint — 2026-12-01
+## Current product and Windows trust checkpoint — 2026-12-02
+
+- Universal remains backend-neutral and shares only the generic core. DGM-MAT and VST retain separate adapter/session composition, credentials boundaries and installation data roots.
+- PR #139 code/test HEAD `273ff9ce6f3217d6a52d013d048c840794e6b9b7` passed CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) and visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330) on the same SHA.
+- The isolated process lab passed parent-attribute spoof, duplicated-handle identity and substituted-handle demonstrations in both Windows Node jobs. It does not authenticate a creator or IPC peer.
+- The strict parser passed 17 format cases. It explicitly reports replay protection is not implemented; its nonce is format-only and identical frames can be decoded repeatedly.
+- MSIX activation still uses an ephemeral self-signed certificate on hosted Windows runners. Package Trust Label/write-denial checks do not prove runtime PICE tamper remediation or commercial publisher trust.
+- The bootstrapper remains probe-only; no Node launch or IPC is wired. The production SystemRoot resolver remains environment-derived (#140), and the default monotonic anchor is unsupported (#141). No installer lifecycle or physical-PC acceptance is claimed.
+- PR #108 exact HEAD `37ec1fba32b6be879b448c9c511591947339549c` passed CI #46815237512 and visual #46815237554; manual browser/GLB acceptance remains pending.
+- PR #139 remains Draft; no merge or production-readiness claim.
+
+## Historical product and Windows trust checkpoint — 2026-12-01
 
 - **Universal:** remains a backend-neutral edition. It must not import DGM-MAT/VST adapters, session providers or credentials.
 - **DGM-MAT:** retains its own adapter, consented local session/bootstrap and CNG secret-vault composition. Live backend and physical recovery acceptance remain open (#57).

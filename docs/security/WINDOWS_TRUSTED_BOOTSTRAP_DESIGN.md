@@ -2,7 +2,17 @@
 
 Status: signed MSIX install/activation prototype tested on disposable Windows CI runners; trusted production bootstrap and authenticated host handoff not implemented.  
 Related: #104, #110, #140, #141, PR #139.  
-Last reviewed: 2026-12-01.
+Last reviewed: 2026-12-02.
+
+## Exact-head security-lab checkpoint — 2026-12-02
+
+PR #139 code/test HEAD `273ff9ce6f3217d6a52d013d048c840794e6b9b7` passed CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) and visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330) on the same SHA. Both Windows jobs passed the 17-case frame parser, parent-process-attribute spoof, duplicated-handle identity and substituted-handle demonstrations.
+
+The parser self-test labels the sequence rejection accurately as a non-zero initial sequence and emits `replayProtectionImplemented=false`. It validates format only; an identical valid frame remains acceptable on repeated calls. No sender, creator, channel or session replay authentication is implemented.
+
+The process lab cleanup was hardened so failure to open the decoy handle still enters the cleanup scope, a timed-out child is terminated and awaited, and the decoy process is awaited after termination. These tests run only on disposable GitHub-hosted Windows runners.
+
+The MSIX job reports `processTrustLabelAceVerified=true`, `runtimeTamperBlockingVerified=false` and `productionPublisherTrustVerified=false`. The package uses an ephemeral self-signed development certificate. The executable remains probe-only and does not launch Node. The production resolver still trusts inherited SystemRoot/WINDIR (#140); the default anti-replay anchor remains unsupported (#141). No commercial publisher trust, full installer lifecycle or physical-PC acceptance is established.
 
 ## Decision summary
 

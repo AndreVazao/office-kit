@@ -1,7 +1,7 @@
 # Windows process identity API research
 
 Status: research checkpoint only; no production implementation or transport approval.
-Reviewed: 2026-11-29.
+Reviewed: 2026-12-02.
 Related: PR #139; HANDOFF_PROTOCOL.md; issues #104, #110, #140 and #141.
 
 ## Purpose
@@ -91,3 +91,14 @@ required before reporting either experiment as passed.
 The isolated lab now includes `--handle-substitution-test`. It starts a disposable same-user decoy process, opens a query-only process handle to that decoy, and compares the handle's `GetProcessId` and `GetProcessTimes` values against the independently selected current-process identity. The test passes only when the valid handle is shown to identify a different process object.
 
 This is a negative demonstration of why “a valid process handle was received” is not enough. It does **not** simulate an IPC-received handle, prove who supplied it, test cross-process handle duplication, or authenticate a same-user channel. The Windows CI invokes this case alongside the existing parent-PID spoof and duplicated-handle identity tests. Exact-HEAD Windows results are required before treating the new case as validated.
+
+
+## Exact-head adversarial-lab evidence — 2026-12-02
+
+PR #139 code/test HEAD `273ff9ce6f3217d6a52d013d048c840794e6b9b7` passed CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) and visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330) on the same SHA. Both Windows Node 22 and Node 26.13.1 jobs passed:
+
+- `parent_process_attribute_spoof`: the child-reported inherited parent PID matched the selected decoy, not the actual creator.
+- `duplicated_process_handle_identity`: original and duplicated live handles returned the same PID and creation time.
+- `substituted_process_handle_identity`: a valid same-user handle to a decoy identified a different process object from the expected process.
+
+The harness is a negative demonstration, not an authenticated handoff. It does not test a real IPC-received handle, malicious cross-process handle duplication, same-user pipe impersonation or channel squatting. Cleanup now places decoy-handle acquisition inside the cleanup scope and waits for child/decoy termination. These hosted-runner results do not replace disposable VM adversarial testing on each supported Windows build.

@@ -56,3 +56,10 @@ The substitution case proves only that a valid handle can identify the wrong pro
 The next design review must determine whether documented Windows APIs can
 authenticate the actual creator and constrain a same-user channel. If that cannot
 be proved, reject this handoff design and select a different trusted entry point.
+
+
+## Exact-head validation and cleanup — 2026-12-02
+
+Both Windows Node 22 and Node 26.13.1 CI jobs passed all three demonstrations on PR #139 code/test HEAD `273ff9ce6f3217d6a52d013d048c840794e6b9b7` (CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096); visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330)). The logs show the selected parent PID differs from the actual creator, duplicated handles preserve the same process identity, and a valid handle can identify a different process object.
+
+Cleanup was hardened: parent-spoof decoy-handle acquisition is inside the `try/finally` scope; a timed-out child is terminated and awaited; decoy processes are awaited after termination. Forced cleanup-failure injection has not been separately tested. The lab remains a negative demonstration, not an IPC or creator-authentication implementation.

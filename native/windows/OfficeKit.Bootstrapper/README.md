@@ -73,3 +73,10 @@ The proposed host handoff contract is documented in [HANDOFF_PROTOCOL.md](./HAND
 ## Process identity API research
 
 See [PROCESS_IDENTITY_API_RESEARCH.md](./PROCESS_IDENTITY_API_RESEARCH.md) for a documented-API inventory covering process image/package queries, process-handle lifetime, and explicit inherited-handle allowlisting. These APIs are primitives, not a complete creator-authentication proof. Parent-process attributes, PID claims and inherited pipes remain insufficient by themselves. No launcher or IPC implementation is approved; the probe still does not launch Node.
+
+
+## Exact-head validation — 2026-12-02
+
+The process-identity lab and strict frame parser were executed by both Windows Node matrix jobs on PR #139 code/test HEAD `273ff9ce6f3217d6a52d013d048c840794e6b9b7`. CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) passed all four Linux/Windows jobs and visual regression [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330) passed on the same SHA.
+
+The parser's 17 cases validate frame syntax and installation/edition/package binding only. Its output explicitly reports `replayProtectionImplemented=false`; identical frames can be decoded repeatedly. The process lab demonstrates parent-attribute spoofing, duplicated-handle identity and a valid substituted handle, but does not authenticate IPC or the actual creator. The executable remains a diagnostic probe and does not launch Node. No production launcher or authenticated handoff is approved.

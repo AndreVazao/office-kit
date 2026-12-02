@@ -1,8 +1,23 @@
 # Office Kit — memória persistente do projeto
 
-Última atualização: 2026-12-01
+Última atualização: 2026-12-02
 
-## Current global checkpoint — 2026-12-01 13:03 UTC
+## Current global checkpoint — 2026-12-02 13:27 UTC
+
+- **Main:** `027851c04ff1b23d239b90a06bfc4ef84aecf425`, unchanged since 2026-11-23. Last recorded main CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on that exact SHA.
+- **Repository inventory:** 94 branches, two open PRs (#139 and #108), ten open issues (#57, #58, #104, #109, #110, #121, #124, #140, #141, #142).
+- **PR #139 code/test HEAD:** `273ff9ce6f3217d6a52d013d048c840794e6b9b7`, 157 commits ahead and zero behind main; open, Draft and mergeable. CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) passed all four Ubuntu/Windows Node 22/26.13.1 jobs. Visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330) passed on the same SHA.
+- **New test-harness hardening:** `ef2bf1f4e783dc20a218f8f900d17fc6f1a445a5` moves parent-spoof decoy-handle acquisition inside the cleanup scope, terminates and awaits a timed-out child, and waits for decoy termination. `273ff9ce6f3217d6a52d013d048c840794e6b9b7` renames the misleading `replayed-sequence` case to `nonzero-initial-sequence` and emits `replayProtectionImplemented=false`.
+- **Windows lab evidence:** both Windows Node jobs passed the 17-case frame parser (16 rejected), parent-process-attribute spoof, duplicated-handle identity and substituted-handle demonstrations. These are isolated format/process demonstrations, not authenticated IPC or creator proof.
+- **MSIX boundary:** both Windows jobs completed ephemeral self-signed package sign/install/Shell activation. Logs report `processTrustLabelAceVerified=true`, `runtimeTamperBlockingVerified=false` and `productionPublisherTrustVerified=false`. The certificate is temporary and trusted only on disposable hosted runners.
+- **Bootstrap/replay boundaries:** the .NET executable remains a diagnostic probe and does not launch Node. No IPC transport or authenticated sender/creator relationship exists. The production resolver still derives System32 from inherited `SystemRoot`/`WINDIR` (#140). The parser is stateless and accepts identical valid frames repeatedly; nonce syntax is only format-checked. The default monotonic anchor remains unsupported; no protected policy high-water mark or TPM NV anchor exists (#141).
+- **PR #108:** exact HEAD `37ec1fba32b6be879b448c9c511591947339549c`, 244 ahead/24 behind main, ten files confined to `avatar-studio/`. CI [#46815237512](https://github.com/AndreVazao/office-kit/actions/runs/46815237512) and visual [#46815237554](https://github.com/AndreVazao/office-kit/actions/runs/46815237554) passed on that exact SHA. Manual browser harness, likeness review and external GLB playback remain outstanding.
+- **Governance:** branch-protection re-read returned HTTP 403 from the GitHub integration. Last accessible evidence in #142 reports `main.protected=false`; current state is not freshly verified. No repository settings or external infrastructure were changed.
+- **Product boundary:** Universal remains backend-neutral. DGM-MAT and VST retain separate adapters, session/credential providers and data roots. VST remains read-only; PAPER controls and Tailscale remain blocked by #121/#124. No live backend or physical-PC validation is claimed.
+- **Production gates:** #104 installers/lifecycle; #109 durable licensing; #110 commercial Authenticode/publisher provisioning; #140 trusted OS-root/launcher; #141 anti-replay; #142 main protection; #58 SQLite/TPM recovery; #57 live DGM-MAT; #121 backend-enforced PAPER-only; #124 private VST remote transport.
+- PR #139 remains Draft. Do not merge on green CI alone: authenticated handoff, trusted OS-root, replay protection, commercial publisher provisioning, runtime PICE tamper remediation, full installer lifecycle and physical-PC acceptance remain incomplete.
+
+## Historical checkpoint — 2026-12-01 13:03 UTC (superseded by 2026-12-02)
 
 - **Main:** `027851c04ff1b23d239b90a06bfc4ef84aecf425`. CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual regression [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) both passed on this exact main SHA. Main has not changed since that commit.
 - **Repository inventory:** 94 branches, two open PRs (#139 and #108), and ten open issues (#57, #58, #104, #109, #110, #121, #124, #140, #141, #142). The repository reports 12 open issues including the two PRs.

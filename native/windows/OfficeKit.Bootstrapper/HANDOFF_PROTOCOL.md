@@ -2,7 +2,7 @@
 
 Status: security design checkpoint; no transport or production launch implementation.
 Related: PR #139; issues #104, #110, #140 and #141.
-Last reviewed: 2026-11-29.
+Last reviewed: 2026-12-02.
 
 ## Objective
 
@@ -103,3 +103,10 @@ The implemented parser currently accepts exactly these JSON properties: `schemaV
 The self-test now exercises 17 deterministic cases, including a valid frame and negative cases for duplicate/unknown fields, unsupported schema, unapproved operation, malformed nonce, wrong edition/install/package identity, non-zero sequence, trailing JSON/bytes, invalid lengths and invalid UTF-8. Both Windows Node matrix jobs execute this test.
 
 **Security boundary:** the nonce is format-checked only; this parser does not generate entropy, maintain replay state, authenticate a sender, validate a process handle, establish parent/child provenance, provide an IPC transport, or launch Node. The sequence-zero check is not an anti-replay mechanism by itself. The JSON schema here is a parser test contract, not yet the final production envelope described in the design above. Keep the bootstrapper probe-only and keep PR #139 Draft until the independent OS peer-authentication proof, transport, replay protection and end-to-end adversarial tests exist.
+
+
+## Exact-head parser and lab validation — 2026-12-02
+
+Code/test HEAD `273ff9ce6f3217d6a52d013d048c840794e6b9b7` passed CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) and visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330). Both Windows Node jobs executed the 17-case parser self-test and all three isolated process-identity demonstrations.
+
+The non-zero initial-sequence case is a format rejection, not a replay test. The self-test output explicitly states `replayProtectionImplemented=false`; the parser has no state and accepts the same valid frame repeatedly. Nonce syntax is checked, but entropy generation, peer authentication, session binding and replay prevention remain unimplemented. The process lab does not supply an IPC transport or authenticate the creator. Keep the bootstrapper probe-only and PR #139 Draft.
