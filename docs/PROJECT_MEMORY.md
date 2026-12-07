@@ -916,3 +916,14 @@ This is design/documentation only. The MSIX executable remains a diagnostic prob
 Added `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md` to document the Windows API primitives available for process image/package identity, process-handle lifetime and explicit handle inheritance. The key distinction is preserved: querying a process through a stable handle binds data to that process object, but does not alone authenticate the process that created the child. PID-only, parent-process-attribute, inherited-pipe and same-user-ACL claims remain insufficient.
 
 No production code path changed. The probe remains diagnostic-only, does not launch Node, and does not implement IPC. Issue #140 remains open pending an isolated adversarial harness and a complete creator-authentication proof.
+
+
+## Global audit checkpoint — 2026-12-07 13:26 UTC
+
+- **Main:** `027851c04ff1b23d239b90a06bfc4ef84aecf425`; latest repository push remains 2026-12-02 and no new main commit was observed. The repository API reports 12 open items (10 issues and two PRs); the first branches page returns 100 entries, so this is not a complete branch count.
+- **PR #139 current HEAD:** `3e3f4f196c70f0a18df6ee0e7a8fb3a44f8f06db`, open, Draft, mergeable, 158 commits, 41 files. Exact-SHA workflow lookup returns CI #46892101365 and visual #46892101377, both completed successfully. These checks predate this documentation-only checkpoint commit and must be rerun on any resulting HEAD.
+- **PR #108 current HEAD:** `37ec1fba32b6be879b448c9c511591947339549c`, open, Draft, mergeable, 244 commits, 10 files. Exact-SHA workflow lookup returns CI #46815237512 and visual #46815237554, both successful. Its recorded base SHA is `43f59f4f200041877c2cee6bbb7eb96096ce9fb8`, which differs from current main; reconcile before merge. Browser and external GLB acceptance remain separate from CI.
+- **Windows trust boundary:** `windows-system-executable.mjs` still derives SystemRoot from inherited SystemRoot/WINDIR and checks consistency, absolute drive path and UNC rejection. The native bootstrapper uses GetSystemDirectoryW but explicitly reports `probeOnly=true`; it does not yet launch the host or establish authenticated IPC. The handoff parser validates framing and fields but has no durable replay state or authenticated transport. Issues #140 and #141 remain open.
+- **Repository governance:** rulesets API returned an empty list. No administrative settings were changed. Issue #142 remains open.
+- **Product boundary:** Universal remains backend-neutral; DGM-MAT and VST adapter/session and credential boundaries remain separate. No private backend, account, credential or external infrastructure was accessed.
+- **Evidence boundary:** CI success is not physical-PC installation acceptance, commercial Authenticode validation, TPM monotonic protection, authenticated IPC, or production certification. No merge or production-readiness claim is made.
