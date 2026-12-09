@@ -471,7 +471,6 @@
           mesh.scale.set(...scale);
           mesh.userData.rigBodySegment = segment;
           deformationRoot.add(mesh);
-          rigSourceMeshes.set(name, mesh);
         };
         addBodyPart("PelvisFixture", "pelvis", [0, 0.99, 0], [0.22, 0.15, 0.12]);
         addBodyPart("TorsoFixture", "torso", [0, 1.34, 0], [0.30, 0.34, 0.14]);
