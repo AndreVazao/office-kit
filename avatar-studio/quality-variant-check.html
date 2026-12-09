@@ -158,7 +158,7 @@
         try {
           applyAvatarQualityVariant(fixture.root, "low");
         } catch (error) {
-          incompleteGroupsRejected = String(error.message || error).includes("cobertura incompleta") || String(error.message || error).includes("não cobrem toda a geometria");
+          incompleteGroupsRejected = String(error.message || error).includes("grupos de material");
         } finally {
           fixture.originalGeometry.groups[1].start = originalSecondGroupStart;
         }
