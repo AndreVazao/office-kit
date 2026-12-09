@@ -35,13 +35,14 @@ $output = Initialize-OfficeKitOutputDirectory -Path $OutputDirectory -Repository
 $stage = Join-Path $output "package"
 $app = Join-Path $stage "OfficeKit.Bootstrapper.exe"
 $assets = Join-Path $stage "Assets"
+New-Item -ItemType Directory -Path $assets -Force | Out-Null
 
 # Package the existing Universal host as inert package content. The bootstrapper
 # remains probe-only until process-token identity and authenticated IPC are proven.
-$cngProject = Join-Path $repositoryRoot "native\\windows\\OfficeKit.CngHost\\OfficeKit.CngHost.csproj"
+$cngProject = Join-Path $repositoryRoot "native\windows\OfficeKit.CngHost\OfficeKit.CngHost.csproj"
 $cngOutput = Join-Path $output "cng-host"
 $hostBundle = Join-Path $output "host-bundle"
-$hostBundleScript = Join-Path $repositoryRoot "tools\\windows\\build-host-bundle.ps1"
+$hostBundleScript = Join-Path $repositoryRoot "tools\windows\build-host-bundle.ps1"
 foreach ($required in @($cngProject, $hostBundleScript)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
         throw "Required Windows host packaging input is missing: $required"
@@ -69,8 +70,6 @@ if (-not (Test-Path -LiteralPath (Join-Path $hostBundle "bundle-manifest.json") 
     throw "Universal host bundle manifest was not produced."
 }
 Copy-Item -Path (Join-Path $hostBundle "*") -Destination $stage -Recurse -Force
-New-Item -ItemType Directory -Path $assets -Force | Out-Null
-
 & dotnet publish $project --configuration $Configuration --runtime $RuntimeIdentifier --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true --output $stage
 if ($LASTEXITCODE -ne 0) { throw "Self-contained bootstrapper publish failed." }
 if (-not (Test-Path -LiteralPath $app -PathType Leaf)) { throw "Published bootstrapper executable is missing." }
@@ -120,8 +119,8 @@ $verifiedBlockMap = Join-Path $verification "AppxBlockMap.xml"
 $verifiedNode = Join-Path $verification "node.exe"
 $verifiedCngHost = Join-Path $verification "OfficeKit.CngHost.exe"
 $verifiedBundleManifest = Join-Path $verification "bundle-manifest.json"
-$verifiedHostEntrypoint = Join-Path $verification "packages\\windows-host\\src\\cli.mjs"
-$verifiedSystemResolver = Join-Path $verification "packages\\windows-host\\src\\windows-system-executable.mjs"
+$verifiedHostEntrypoint = Join-Path $verification "packages\windows-host\src\cli.mjs"
+$verifiedSystemResolver = Join-Path $verification "packages\windows-host\src\windows-system-executable.mjs"
 foreach ($required in @($verifiedManifestPath, $verifiedExecutable, $verifiedBlockMap, $verifiedNode, $verifiedCngHost, $verifiedBundleManifest, $verifiedHostEntrypoint, $verifiedSystemResolver)) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
         throw "MSIX verification output is missing required file: $required"
