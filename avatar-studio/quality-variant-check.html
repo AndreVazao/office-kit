@@ -36,7 +36,7 @@
     const button = document.querySelector("#run");
 
     function makeSingleMaterialBoxGeometry(...dimensions) {
-      const geometry = makeSingleMaterialBoxGeometry(...dimensions);
+      const geometry = new THREE.BoxGeometry(...dimensions);
       // BoxGeometry creates six material groups by default. These fixtures
       // intentionally use one material, so remove the six-face group table.
       geometry.clearGroups();
