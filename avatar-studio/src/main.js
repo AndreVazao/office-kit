@@ -72,6 +72,10 @@ const material = (color, roughness = 0.72, metalness = 0) =>
   new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
 function addMesh(parent, geometry, mat, position, scale = [1, 1, 1], name = "part") {
+  // Geometry groups only select materials when a material array is supplied.
+  // With one material, primitive defaults (e.g. CylinderGeometry's caps) are
+  // redundant and can reference nonexistent material slots during GLB checks.
+  if (!Array.isArray(mat) && geometry.groups?.length) geometry.clearGroups();
   const mesh = new THREE.Mesh(geometry, mat);
   mesh.position.set(...position);
   mesh.scale.set(...scale);
