@@ -513,7 +513,7 @@ export function applyAvatarQualityVariant(root, profileId) {
         outputTriangles,
         withinBudget: outputTriangles <= meshTarget
       });
-      if (mesh.isSkinnedMesh) optimized.normalizeSkinWeights();
+      if (mesh.isSkinnedMesh) mesh.normalizeSkinWeights();
     });
     validation = validateAvatarQualityVariant(root);
   } catch (error) {
