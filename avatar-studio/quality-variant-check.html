@@ -167,7 +167,7 @@
         fixture.originalGeometry.dispose();
 
         const budgetRoot = new THREE.Group();
-        const budgetGeometryA = new THREE.PlaneGeometry(4, 4, 8, 8);
+        const budgetGeometryA = new THREE.PlaneGeometry(4, 4, 80, 80);
         const budgetGeometryB = new THREE.PlaneGeometry(4, 4, 8, 8);
         const budgetMeshA = new THREE.Mesh(budgetGeometryA, new THREE.MeshStandardMaterial());
         const budgetMeshB = new THREE.Mesh(budgetGeometryB, new THREE.MeshStandardMaterial());
@@ -176,11 +176,11 @@
         budgetRoot.add(budgetMeshA, budgetMeshB);
         const budgetVariant = applyAvatarQualityVariant(budgetRoot, "low");
         const allocated = budgetVariant.meshReports.reduce((sum, report) => sum + report.targetTriangles, 0);
-        const allocationPassed = allocated === 10 &&
+        const allocationPassed = allocated === 10000 &&
           budgetVariant.meshReports.length === 2 &&
-          budgetVariant.meshReports.every((report) => report.targetTriangles === 5) &&
+          budgetVariant.meshReports.every((report) => report.targetTriangles === 5000) &&
           budgetVariant.meshReports.reduce((sum, report) => sum + report.outputTriangles, 0) === budgetVariant.optimizedTriangles;
-        lines.push({ globalBudget: 10, allocated, perMesh: budgetVariant.meshReports, result: allocationPassed ? "PASS" : "FAIL" });
+        lines.push({ globalBudget: 10000, allocated, perMesh: budgetVariant.meshReports, result: allocationPassed ? "PASS" : "FAIL" });
         budgetVariant.restore();
         budgetGeometryA.dispose();
         budgetGeometryB.dispose();
