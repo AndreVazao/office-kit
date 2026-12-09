@@ -39,7 +39,7 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    args: ["--no-sandbox", "--enable-webgl", "--use-gl=angle", "--use-angle=swiftshader"]
+    args: ["--no-sandbox", "--enable-webgl", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader"]
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   const pageErrors = [];
@@ -53,13 +53,13 @@ try {
   await page.waitForFunction(() => {
     const value = document.querySelector("#output")?.textContent || "";
     return value.startsWith("PASS") || value.startsWith("FAIL");
-  }, { timeout: 180000 });
+  }, null, { timeout: 180000 });
   const harnessOutput = await page.locator("#output").innerText();
   await page.screenshot({ path: join(outputDir, "quality-variant-check.png"), fullPage: true });
   if (!harnessOutput.startsWith("PASS")) throw new Error("Avatar Studio harness failed: " + harnessOutput.slice(0, 1200));
 
   await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "networkidle", timeout: 90000 });
-  await page.waitForFunction(() => document.querySelector("#viewport canvas")?.width > 0, { timeout: 60000 });
+  await page.waitForFunction(() => document.querySelector("#viewport canvas")?.width > 0, null, { timeout: 60000 });
   await page.waitForTimeout(2500);
 
   for (const [view, filename] of [
