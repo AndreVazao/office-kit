@@ -53,7 +53,7 @@
           morphPositions.push(x / segments, y / segments + Math.sin(x * 0.08) * 0.002, z);
           uvs.push(x / segments, y / segments);
           uv2s.push(Math.round(x / segments * 65535), Math.round(y / segments * 65535));
-          colors.push(Math.round(180 + 75 * x / segments), Math.round(180 + 75 * y / segments), 210);
+          colors.push(Math.round(180 + 75 * Math.floor(x / 16) / 8), Math.round(180 + 75 * Math.floor(y / 16) / 8), 210);
           tangents.push(1, 0, 0, 1);
           skinIndices.push(0, 0, 0, 0);
           skinWeights.push(1, 0, 0, 0);
