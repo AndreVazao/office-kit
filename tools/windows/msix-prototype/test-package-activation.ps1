@@ -101,6 +101,34 @@ try {
     if (-not (Test-Path -LiteralPath $protectedExecutable -PathType Leaf)) {
         throw "prototype_msix_installed_executable_missing"
     }
+
+    # Verify the package contains the complete Universal host payload. This is
+    # a content/layout check only; it deliberately does not launch Node or the host.
+    $hostPayload = @{
+        node = Join-Path $installed.InstallLocation "node.exe"
+        cng = Join-Path $installed.InstallLocation "OfficeKit.CngHost.exe"
+        manifest = Join-Path $installed.InstallLocation "bundle-manifest.json"
+        entrypoint = Join-Path $installed.InstallLocation "packages\\windows-host\\src\\cli.mjs"
+        systemResolver = Join-Path $installed.InstallLocation "packages\\windows-host\\src\\windows-system-executable.mjs"
+    }
+    foreach ($payloadFile in $hostPayload.GetEnumerator()) {
+        if (-not (Test-Path -LiteralPath $payloadFile.Value -PathType Leaf)) {
+            throw ("prototype_msix_universal_host_payload_missing:" + $payloadFile.Key)
+        }
+        if ((Get-Item -LiteralPath $payloadFile.Value).Length -le 0) {
+            throw ("prototype_msix_universal_host_payload_empty:" + $payloadFile.Key)
+        }
+    }
+    $hostManifest = Get-Content -LiteralPath $hostPayload.manifest -Raw | ConvertFrom-Json
+    if ($hostManifest.edition -ne "Universal" -or $hostManifest.entrypoint -ne "packages/windows-host/src/cli.mjs") {
+        throw "prototype_msix_universal_host_manifest_invalid"
+    }
+    if (@($hostManifest.excludedBackendAdapters) -notcontains "DGM-MAT" -or @($hostManifest.excludedBackendAdapters) -notcontains "VST") {
+        throw "prototype_msix_universal_host_private_adapter_isolation_invalid"
+    }
+    if ($hostManifest.requiresTrustedAuthenticodePublisher -ne $true) {
+        throw "prototype_msix_universal_host_publisher_policy_requirement_missing"
+    }
     $writeHandleDenied = $false
     try {
         $probeHandle = [System.IO.File]::Open(
