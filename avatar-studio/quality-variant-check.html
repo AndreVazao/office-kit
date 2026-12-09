@@ -411,8 +411,11 @@
           const a = new THREE.Vector3(...start);
           const b = new THREE.Vector3(...end);
           const direction = new THREE.Vector3().subVectors(b, a);
+          const geometry = new THREE.CylinderGeometry(radius * 0.82, radius, direction.length(), 10);
+          // The fixture uses one material; CylinderGeometry's cap groups are redundant.
+          geometry.clearGroups();
           const mesh = new THREE.Mesh(
-            new THREE.CylinderGeometry(radius * 0.82, radius, direction.length(), 10),
+            geometry,
             new THREE.MeshStandardMaterial({ color: 0x7799bb })
           );
           mesh.position.copy(a).add(b).multiplyScalar(0.5);
