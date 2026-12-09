@@ -1,0 +1,122 @@
+import { createServer } from "node:http";
+import { readFile, mkdir } from "node:fs/promises";
+import { extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const root = resolve(fileURLToPath(new URL(".", import.meta.url)));
+const outputDir = resolve(process.env.AVATAR_ARTIFACT_DIR || "artifacts/avatar-studio");
+await mkdir(outputDir, { recursive: true });
+
+const mime = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml"
+};
+
+const server = createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
+    const relative = normalize(pathname).replace(/^([/\\])+/, "");
+    const file = resolve(root, relative || "index.html");
+    if (file !== root && !file.startsWith(root + "/")) {
+      response.writeHead(403).end("Forbidden");
+      return;
+    }
+    const body = await readFile(file);
+    response.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" });
+    response.end(body);
+  } catch {
+    response.writeHead(404).end("Not found");
+  }
+});
+await new Promise((resolveListen) => server.listen(4173, "127.0.0.1", resolveListen));
+
+let browser;
+try {
+  browser = await chromium.launch({
+    headless: true,
+    args: ["--no-sandbox", "--enable-webgl", "--use-gl=angle", "--use-angle=swiftshader"]
+  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") pageErrors.push(message.text());
+  });
+
+  await page.goto("http://127.0.0.1:4173/quality-variant-check.html", { waitUntil: "networkidle", timeout: 90000 });
+  await page.locator("#run").click();
+  await page.waitForFunction(() => {
+    const value = document.querySelector("#output")?.textContent || "";
+    return value.startsWith("PASS") || value.startsWith("FAIL");
+  }, { timeout: 180000 });
+  const harnessOutput = await page.locator("#output").innerText();
+  await page.screenshot({ path: join(outputDir, "quality-variant-check.png"), fullPage: true });
+  if (!harnessOutput.startsWith("PASS")) throw new Error("Avatar Studio harness failed: " + harnessOutput.slice(0, 1200));
+
+  await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "networkidle", timeout: 90000 });
+  await page.waitForFunction(() => document.querySelector("#viewport canvas")?.width > 0, { timeout: 60000 });
+  await page.waitForTimeout(2500);
+
+  for (const [view, filename] of [
+    ["view-front", "andre-front.png"],
+    ["view-threeQuarter", "andre-three-quarter.png"],
+    ["view-right", "andre-profile.png"]
+  ]) {
+    await page.locator("#" + view).click();
+    await page.waitForTimeout(900);
+    await page.locator("#viewport").screenshot({ path: join(outputDir, filename) });
+  }
+
+  await page.selectOption("#export-quality", "high");
+  const downloadPromise = page.waitForEvent("download", { timeout: 180000 });
+  await page.locator("#export-glb").click();
+  const download = await downloadPromise;
+  const glbPath = join(outputDir, "andre-high.glb");
+  await download.saveAs(glbPath);
+  const bytes = await readFile(glbPath);
+  if (bytes.length < 1024 || bytes.toString("ascii", 0, 4) !== "glTF") {
+    throw new Error("The generated GLB is missing, too small, or has an invalid glTF header.");
+  }
+  const base64 = bytes.toString("base64");
+  const roundTrip = await page.evaluate(async (encoded) => {
+    const binary = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0)).buffer;
+    const { GLTFLoader } = await import("three/addons/loaders/GLTFLoader.js");
+    const result = await new GLTFLoader().parseAsync(binary, "");
+    let skinnedMeshes = 0;
+    result.scene.traverse((object) => { if (object.isSkinnedMesh && object.skeleton) skinnedMeshes += 1; });
+    return {
+      animations: result.animations.map((clip) => ({ name: clip.name, tracks: clip.tracks.length })),
+      skinnedMeshes
+    };
+  }, base64);
+  if (roundTrip.animations.length !== 5 || roundTrip.skinnedMeshes < 1 ||
+      !["Idle", "Walk", "Sit", "Talk", "Work"].every((name) => roundTrip.animations.some((clip) => clip.name === name && clip.tracks > 0))) {
+    throw new Error("Actual André GLB round-trip did not preserve the five animation clips and skinned meshes: " + JSON.stringify(roundTrip));
+  }
+
+  if (pageErrors.length) {
+    throw new Error("Browser reported errors: " + pageErrors.slice(0, 10).join(" | "));
+  }
+  const report = {
+    result: "PASS",
+    harness: "PASS",
+    actualAvatarScreenshots: ["andre-front.png", "andre-three-quarter.png", "andre-profile.png"],
+    actualAvatarGlb: "andre-high.glb",
+    glbBytes: bytes.length,
+    glbRoundTrip: roundTrip,
+    browserErrors: pageErrors
+  };
+  await (await import("node:fs/promises")).writeFile(join(outputDir, "acceptance-report.json"), JSON.stringify(report, null, 2) + "\n");
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+} catch (error) {
+  process.stderr.write(String(error?.stack || error) + "\n");
+  process.exitCode = 1;
+} finally {
+  await browser?.close();
+  await new Promise((resolveClose) => server.close(resolveClose));
+}
