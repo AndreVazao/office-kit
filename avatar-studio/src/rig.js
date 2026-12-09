@@ -434,7 +434,7 @@ export function createAvatarRig(parent) {
 
     parent.updateMatrixWorld(true);
     skeleton.update();
-    helper.update();
+    helper.updateMatrixWorld(true);
   }
 
   return {
