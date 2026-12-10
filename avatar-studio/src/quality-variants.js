@@ -15,6 +15,7 @@ function assertMaterialGroupCoverage(mesh) {
   const index = mesh.geometry.getIndex();
   const limit = index ? index.count : mesh.geometry.getAttribute("position")?.count || 0;
   const ranges = [...groups].sort((a, b) => a.start - b.start);
+  const materialCount = Array.isArray(mesh.material) ? mesh.material.length : 1;
   let cursor = 0;
   for (const group of ranges) {
     if (!Number.isInteger(group.start) || !Number.isInteger(group.count) ||
@@ -22,6 +23,9 @@ function assertMaterialGroupCoverage(mesh) {
         group.start % 3 !== 0 || group.count < 0 || group.count % 3 !== 0 ||
         group.start + group.count > limit) {
       throw new Error(mesh.name + ": grupos de material inválidos ou com cobertura incompleta.");
+    }
+    if (group.materialIndex < 0 || group.materialIndex >= materialCount) {
+      throw new Error(mesh.name + ": índice de material inexistente.");
     }
     cursor += group.count;
   }
