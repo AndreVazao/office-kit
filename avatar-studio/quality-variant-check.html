@@ -657,7 +657,7 @@
 
         output.textContent = "PASS — geometria, materiais, texturas, orçamentos e rollback concluídos\\n" + lines.map((line) => JSON.stringify(line, null, 2)).join("\n");
       } catch (error) {
-        output.textContent = "FAIL — " + String(error.message || error) + "\n" + lines.map((line) => JSON.stringify(line, null, 2)).join("\n");
+        output.textContent = "FAIL — " + String(error.stack || error.message || error) + "\n" + lines.map((line) => JSON.stringify(line, null, 2)).join("\n");
         console.error(error);
       } finally {
         button.disabled = false;
