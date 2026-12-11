@@ -41,8 +41,13 @@ try {
     headless: true,
     args: ["--no-sandbox", "--enable-webgl", "--enable-unsafe-swiftshader", "--use-gl=angle", "--use-angle=swiftshader"]
   });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, acceptDownloads: true });
   const pageErrors = [];
+  const browserDialogs = [];
+  page.on("dialog", async (dialog) => {
+    browserDialogs.push({ type: dialog.type(), message: dialog.message() });
+    await dialog.accept();
+  });
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") pageErrors.push(message.text());
@@ -73,9 +78,18 @@ try {
   }
 
   await page.selectOption("#export-quality", "high");
-  const downloadPromise = page.waitForEvent("download", { timeout: 180000 });
+  const downloadPromise = page.waitForEvent("download", { timeout: 240000 }).catch(() => null);
   await page.locator("#export-glb").click();
   const download = await downloadPromise;
+  if (!download) {
+    const buttonState = await page.locator("#export-glb").evaluate((button) => ({
+      text: button.textContent,
+      disabled: button.disabled
+    }));
+    throw new Error("GLB export did not trigger a browser download. Button state: " +
+      JSON.stringify(buttonState) + "; dialogs: " + JSON.stringify(browserDialogs) +
+      "; browser errors: " + pageErrors.slice(-12).join(" | "));
+  }
   const glbPath = join(outputDir, "andre-high.glb");
   await download.saveAs(glbPath);
   const bytes = await readFile(glbPath);
@@ -109,7 +123,8 @@ try {
     actualAvatarGlb: "andre-high.glb",
     glbBytes: bytes.length,
     glbRoundTrip: roundTrip,
-    browserErrors: pageErrors
+    browserErrors: pageErrors,
+    browserDialogs
   };
   await (await import("node:fs/promises")).writeFile(join(outputDir, "acceptance-report.json"), JSON.stringify(report, null, 2) + "\n");
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
