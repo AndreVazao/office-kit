@@ -1,3 +1,14 @@
+## Current global checkpoint — 2026-12-11 17:49 UTC
+
+- **Main:** `027851c04ff1b23d239b90a06bfc4ef84aecf425`; no main changes were made in this checkpoint.
+- **Repository governance:** the 2026-12-11 audit reports `main.protected=false`, protection disabled, required status-check enforcement off and no active ruleset. Issue #142 remains open. No administrative setting was changed; do not attempt direct-push probes.
+- **PR #139:** exact audited code HEAD before this documentation checkpoint: `d2a4bbb70cafb9f4a1632a76d9100652ae9ac63a`; open, Draft, mergeable, 163 commits ahead and zero behind main. CI [#48303617833](https://github.com/AndreVazao/office-kit/actions/runs/48303617833) passed all four Ubuntu/Windows × Node 22/26.13.1 jobs. Visual regression [#48303617799](https://github.com/AndreVazao/office-kit/actions/runs/48303617799) passed on the same SHA. This documentation commit creates a new head; these checks must not be represented as validation of the new head until rerun.
+- **Windows trust boundary:** issue #140 remains open. Production `windows-system-executable.mjs` still derives System32 from inherited `SystemRoot`/`WINDIR`; matching forged values remain possible. The .NET bootstrapper calls `GetSystemDirectoryW` but is a diagnostic probe only; it does not launch Node or establish authenticated IPC. The handoff parser is stateless, validates frame syntax/context only, and accepts an identical valid frame repeatedly. No authenticated sender/creator relationship or replay defense is implemented.
+- **Anti-replay:** issue #141 remains open. The default monotonic anchor is unsupported; no TPM NV anchor or protected high-water mark exists. SQLite/WAL, `synchronous=FULL`, transactional journal and subprocess-crash tests do not establish physical power-loss safety or hardware rollback resistance. Physical TPM/power-loss acceptance remains pending.
+- **Publisher/installer:** issues #104 and #110 remain open. No production installer/update path atomically provisions the installation CNG key and signed policy. Hosted CI uses ephemeral test certificates and does not establish commercial publisher trust, complete revocation behavior, runtime PICE tamper remediation or physical-PC acceptance.
+- **Product boundary:** Universal remains backend-neutral. DGM-MAT and VST adapters/session/data roots remain separate. No backend repository, credential store, trust store, external infrastructure or Avatar Studio files were changed.
+- **Decision:** keep PR #139 Draft and fail closed where publisher policy/trusted startup cannot be established. Do not merge on green CI alone. Next code milestone must prove a trusted OS-launched entry point and authenticated process handoff before wiring it into the production host; anti-replay and installer provisioning remain separate release gates.
+
 # Office Kit — memória persistente do projeto
 
 Última atualização: 2026-12-02
