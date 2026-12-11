@@ -84,7 +84,12 @@ function makeClusteredGeometry(source, cellSize) {
     // island can merge, while the 0/1 seam remains in a different bucket.
     const uvKey = uv ? Math.round(normalizedAttributeValue(uv, sourceVertex, 0) / uvCellSize) + ":" + Math.round(normalizedAttributeValue(uv, sourceVertex, 1) / uvCellSize) : "";
     const uv2Key = uv2 ? Math.round(normalizedAttributeValue(uv2, sourceVertex, 0) / uvCellSize) + ":" + Math.round(normalizedAttributeValue(uv2, sourceVertex, 1) / uvCellSize) : "";
-    const normalKey = normal ? [Math.round(normal.getX(sourceVertex) * 20), Math.round(normal.getY(sourceVertex) * 20), Math.round(normal.getZ(sourceVertex) * 20)].join(":") : "";
+    const normalPrecision = Math.max(4, Math.round(20 / (1 + cellSize / (diagonal * 0.025))));
+    const normalKey = normal ? [
+      Math.round(normal.getX(sourceVertex) * normalPrecision),
+      Math.round(normal.getY(sourceVertex) * normalPrecision),
+      Math.round(normal.getZ(sourceVertex) * normalPrecision)
+    ].join(":") : "";
     const tangentKey = tangent
       ? [Math.round(tangent.getX(sourceVertex) * 20), Math.round(tangent.getY(sourceVertex) * 20), Math.round(tangent.getZ(sourceVertex) * 20), tangent.itemSize > 3 && tangent.getW(sourceVertex) < 0 ? -1 : 1].join(":")
       : "";
@@ -322,22 +327,38 @@ function simplifyToBudget(source, targetTriangles) {
   const diagonal = Math.max(size.length(), POSITION_EPSILON);
   let low = diagonal / 10000;
   let high = diagonal / 3;
-  let best = source.clone();
+  let bestWithinBudget = null;
+  let bestFallback = null;
+  let bestFallbackTriangles = sourceTriangles;
 
   for (let attempt = 0; attempt < 18; attempt += 1) {
     const cellSize = (low + high) / 2;
     const candidate = makeClusteredGeometry(source, cellSize);
     const triangles = geometryTriangles(candidate);
     if (triangles > 0 && triangles <= targetTriangles) {
-      best.dispose();
-      best = candidate;
+      bestWithinBudget?.dispose();
+      bestWithinBudget = candidate;
       high = cellSize;
     } else {
-      candidate.dispose();
+      if (triangles > 0 && triangles < bestFallbackTriangles) {
+        bestFallback?.dispose();
+        bestFallback = candidate;
+        bestFallbackTriangles = triangles;
+      } else {
+        candidate.dispose();
+      }
       low = cellSize;
     }
   }
-  return best;
+
+  // Some meshes have a non-reducible topology floor above their proportional
+  // allocation. Keep the strongest valid reduction instead of silently
+  // restoring the full source mesh and blowing the global profile budget.
+  if (bestWithinBudget) {
+    bestFallback?.dispose();
+    return bestWithinBudget;
+  }
+  return bestFallback || source.clone();
 }
 
 /**
