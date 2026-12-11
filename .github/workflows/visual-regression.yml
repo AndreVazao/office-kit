@@ -30,3 +30,27 @@ jobs:
           path: visual-*.png
           if-no-files-found: warn
           retention-days: 14
+
+  avatar-studio-browser-acceptance:
+    name: Avatar Studio browser acceptance (temporary)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install isolated Playwright runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Execute Avatar Studio browser acceptance
+        run: node avatar-studio/browser-acceptance.mjs
+      - name: Upload real Avatar Studio evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: avatar-studio-browser-acceptance
+          path: artifacts/avatar-studio/
+          if-no-files-found: warn
+          retention-days: 14
