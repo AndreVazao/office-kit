@@ -61,7 +61,6 @@ function makeClusteredGeometry(source, cellSize) {
   const color = source.getAttribute("color");
   const normal = source.getAttribute("normal");
   const tangent = source.getAttribute("tangent");
-  const normalPrecision = Math.max(4, Math.round(20 / (1 + cellSize / (diagonal * 0.025))));
   const skinIndex = source.getAttribute("skinIndex");
   const skinWeight = source.getAttribute("skinWeight");
   const bounds = new THREE.Box3().setFromBufferAttribute(position);
@@ -69,6 +68,7 @@ function makeClusteredGeometry(source, cellSize) {
   bounds.getSize(dimensions);
   const diagonal = Math.max(dimensions.length(), POSITION_EPSILON);
   const uvCellSize = Math.max(cellSize / diagonal, 1e-4);
+  const normalPrecision = Math.max(4, Math.round(20 / (1 + cellSize / (diagonal * 0.025))));
   const groups = source.groups?.length
     ? source.groups.map((group) => ({ start: group.start, count: group.count, materialIndex: group.materialIndex || 0 }))
     : [{ start: 0, count: sourceIndex ? sourceIndex.count : vertexCount, materialIndex: 0 }];
