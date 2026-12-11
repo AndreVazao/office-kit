@@ -2,6 +2,60 @@
 
 O roteiro é faseado por risco e evidência. Uma fase só fica concluída quando os seus critérios são verificados; percentagens não substituem testes.
 
+## Current global checkpoint — 2026-12-02 13:27 UTC
+
+- **Main:** `027851c04ff1b23d239b90a06bfc4ef84aecf425`, unchanged since 2026-11-23. Last recorded main CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on that exact SHA.
+- **Repository inventory:** 94 branches, two open PRs (#139 and #108), ten open issues (#57, #58, #104, #109, #110, #121, #124, #140, #141, #142).
+- **PR #139 code/test HEAD:** `273ff9ce6f3217d6a52d013d048c840794e6b9b7`, 157 commits ahead and zero behind main; open, Draft and mergeable. CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) passed all four Ubuntu/Windows Node 22/26.13.1 jobs. Visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330) passed on the same SHA.
+- **New test-harness hardening:** `ef2bf1f4e783dc20a218f8f900d17fc6f1a445a5` moves parent-spoof decoy-handle acquisition inside the cleanup scope, terminates and awaits a timed-out child, and waits for decoy termination. `273ff9ce6f3217d6a52d013d048c840794e6b9b7` renames the misleading `replayed-sequence` case to `nonzero-initial-sequence` and emits `replayProtectionImplemented=false`.
+- **Windows lab evidence:** both Windows Node jobs passed the 17-case frame parser (16 rejected), parent-process-attribute spoof, duplicated-handle identity and substituted-handle demonstrations. These are isolated format/process demonstrations, not authenticated IPC or creator proof.
+- **MSIX boundary:** both Windows jobs completed ephemeral self-signed package sign/install/Shell activation. Logs report `processTrustLabelAceVerified=true`, `runtimeTamperBlockingVerified=false` and `productionPublisherTrustVerified=false`. The certificate is temporary and trusted only on disposable hosted runners.
+- **Bootstrap/replay boundaries:** the .NET executable remains a diagnostic probe and does not launch Node. No IPC transport or authenticated sender/creator relationship exists. The production resolver still derives System32 from inherited `SystemRoot`/`WINDIR` (#140). The parser is stateless and accepts identical valid frames repeatedly; nonce syntax is only format-checked. The default monotonic anchor remains unsupported; no protected policy high-water mark or TPM NV anchor exists (#141).
+- **PR #108:** exact HEAD `37ec1fba32b6be879b448c9c511591947339549c`, 244 ahead/24 behind main, ten files confined to `avatar-studio/`. CI [#46815237512](https://github.com/AndreVazao/office-kit/actions/runs/46815237512) and visual [#46815237554](https://github.com/AndreVazao/office-kit/actions/runs/46815237554) passed on that exact SHA. Manual browser harness, likeness review and external GLB playback remain outstanding.
+- **Governance:** branch-protection re-read returned HTTP 403 from the GitHub integration. Last accessible evidence in #142 reports `main.protected=false`; current state is not freshly verified. No repository settings or external infrastructure were changed.
+- **Product boundary:** Universal remains backend-neutral. DGM-MAT and VST retain separate adapters, session/credential providers and data roots. VST remains read-only; PAPER controls and Tailscale remain blocked by #121/#124. No live backend or physical-PC validation is claimed.
+- **Production gates:** #104 installers/lifecycle; #109 durable licensing; #110 commercial Authenticode/publisher provisioning; #140 trusted OS-root/launcher; #141 anti-replay; #142 main protection; #58 SQLite/TPM recovery; #57 live DGM-MAT; #121 backend-enforced PAPER-only; #124 private VST remote transport.
+- PR #139 remains Draft. Do not merge on green CI alone: authenticated handoff, trusted OS-root, replay protection, commercial publisher provisioning, runtime PICE tamper remediation, full installer lifecycle and physical-PC acceptance remain incomplete.
+
+
+## Próximos bloqueios executáveis — 2026-12-02
+
+1. Resolver a proveniência do System32 num launcher nativo confiável; não promover o resolver baseado em ambiente (#140).
+2. Provar a identidade real do criador e a segurança do canal com APIs Windows suportadas; o laboratório atual demonstra apenas propriedades negativas específicas.
+3. Implementar handoff autenticado e replay protection com estado por sessão, sem aceitar nonce/PID/pipe como autenticadores (#140/#141).
+4. Provisionar publisher policy/CNG de forma atómica no instalador e completar a matriz comercial Authenticode (#104/#110).
+5. Implementar instalação, atualização, rollback, repair, recuperação e desinstalação independentes para Universal, DGM-MAT e VST.
+6. Integrar licenciamento durável nos três hosts e validar SQLite/TPM com recuperação física (#109/#58).
+7. Executar live E2E read-only DGM-MAT/VST e manter PAPER controls/Tailscale bloqueados até os contratos de backend estarem comprovados (#57/#121/#124).
+8. Continuar hosts nativos e distribuição Android, Linux e macOS; validar instalação física em cada plataforma suportada.
+
+## Historical checkpoint — 2026-12-01 13:03 UTC (superseded by 2026-12-02)
+
+- Main remains `027851c04ff1b23d239b90a06bfc4ef84aecf425`; its recorded CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on that exact SHA.
+- PR #139 pre-documentation HEAD `d161d80273787470d3e7a108e90e3325398745fb`: CI [#46456959661](https://github.com/AndreVazao/office-kit/actions/runs/46456959661) passed all four Linux/Windows Node 22/26.13.1 jobs; visual [#46456959708](https://github.com/AndreVazao/office-kit/actions/runs/46456959708) passed on the same SHA.
+- [x] Build and structurally inspect the unsigned MSIX prototype.
+- [x] In disposable Windows CI runners, sign the prototype with an ephemeral self-signed certificate, temporarily trust it, install it, activate the declared entry point through Windows Shell, verify package identity and OS-derived System32, inspect PICE declaration/trust-label ACL and write-handle denial, then remove package and certificate.
+- [ ] Demonstrate runtime PICE hash-tamper blocking and recovery on every supported Windows target. Current test explicitly reports `runtimeTamperBlockingVerified=false`.
+- [ ] Provision and validate the commercial publisher chain and installation-scoped signed policy through the actual installer/update path.
+- [ ] Implement and adversarially validate authenticated bootstrap-to-host handoff; no Node launch or IPC is implemented.
+- [ ] Replace the production SystemRoot/WINDIR-derived resolver with a proven native trust boundary (#140).
+- [ ] Implement protected, crash-safe publisher-policy anti-replay anchoring (#141); the default anchor provider remains unsupported.
+- PR #108 remains at `2419786db75619376ea7a9e7ae1505abbe53d95d`, 242 ahead/24 behind current main; its CI #46320367641 and visual #46320367628 passed on that exact SHA. Manual Avatar Studio acceptance remains outstanding.
+- Inventory: 94 branches, two open PRs and ten open issues. Main branch protection remains absent; issue #142 is open.
+- Universal remains backend-neutral; DGM-MAT and VST keep separate adapters, session providers, credentials and installation data. No production readiness is claimed for any edition.
+
+
+## Historical checkpoint — 2026-11-26 14:06 UTC (superseded by 2026-12-01)
+
+- Main `027851c04ff1b23d239b90a06bfc4ef84aecf425`: push CI [#45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual regression [#45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on that exact SHA.
+- The last code-changing checkpoint in PR #139, `26dcb98a2abbe2143615dd2182e4e71ea9903eb1`, passed CI [#45834056733](https://github.com/AndreVazao/office-kit/actions/runs/45834056733) in all four Linux/Windows Node 22/26.13.1 jobs and visual regression [#45834056699](https://github.com/AndreVazao/office-kit/actions/runs/45834056699). The previous Windows Node 22 timeout was investigated and corrected without disabling the native test. A later documentation-only commit changes the PR head and must receive its own exact-head checks.
+- PR #139 remains open, mergeable and Draft. The .NET 8 bootstrap project is a diagnostic probe only; production launch/IPC and trusted package activation remain unimplemented. #140 remains open because the production resolver still derives System32 from inherited environment variables.
+- Issue #141 remains open: no protected policy-version/hash high-water mark, TPM NV anchor or crash-recoverable anti-replay transaction is implemented.
+- PR #108 exact HEAD `fc20d1dce8d3d6182906e7a0386255686a72b406`: CI [#45792318835](https://github.com/AndreVazao/office-kit/actions/runs/45792318835) and visual [#45792318876](https://github.com/AndreVazao/office-kit/actions/runs/45792318876) passed. Branch is 225 ahead/24 behind main; browser/GLB acceptance and reconciliation remain pending.
+- Repository inventory: 94 branches, two open PRs, ten open issues. GitHub branch metadata reports `main.protected=false`; issue #142 tracks the missing PR/required-check rules. No repository settings were changed.
+- Open production gates: #104, #109, #110, #140, #141, #142, #58, #57, #121 and #124. Issues #129 and #130 are closed.
+- No MSI/MSIX, commercial release, live backend E2E or physical-device acceptance is claimed for Universal, DGM-MAT or VST. Universal remains independent; DGM-MAT and VST keep their own adapters and credentials.
+
 ## Fase 0 — contrato, memória e proveniência
 - [x] Definir missão, princípios e fronteiras de produto.
 - [x] Fixar arquitetura de alto nível e separação backend/frontend.
@@ -431,7 +485,7 @@ O primeiro incremento de código valida snapshots neutros e evita mostrar estado
 1. Implement and validate the installer-authenticated Windows publisher policy, exact signer binding and bounded revocation policy; keep startup fail-closed until complete.
 2. Deliver independent MSI/MSIX install, upgrade, rollback/recovery, uninstall and data-retention flows for Universal, DGM-MAT and VST.
 3. Integrate signed-license verification and durable activation into each edition's host with isolated namespaces, platform identity and backup/recovery.
-4. Correct the VST public `/health` versus private authentication boundary; a public health failure must not invalidate the private session.
+4. [x] Correct the VST public `/health` versus private authentication boundary (PR #132; issue #129 closed). Public health sends no token and cannot invalidate the private session.
 5. Keep VST PAPER controls blocked until issue #121 has an atomic backend-enforced PAPER-only contract; implement remote Tailscale Serve only after issue #124 security and physical E2E gates pass.
 6. Implement a real consented TPM 2.0 monotonic provider and physical recovery tests; do not promote protected writes based on metadata probes or fake anchors.
 7. Deliver native Linux/macOS/Android hosts and platform-native keystores, then run real-device installation and lifecycle tests.
@@ -872,3 +926,145 @@ A passing native-helper CI job is not evidence that a TPM was present, that TBS 
 - [ ] Implement issue #110 production Authenticode policy. Current Windows host remains deliberately fail-closed without an authenticated installer-provisioned publisher policy. No commercial distribution until SPKI pinning, signature-index binding, revocation behavior and native trust tests pass.
 - [ ] Complete #104 native installers/lifecycle, #109 host-integrated production licensing, #58 TPM-backed anti-rollback and physical recovery, #57 live DGM-MAT, #121 backend PAPER enforcement and #124 private VST transport.
 - [ ] Validate physical Windows installation and live VST/DGM-MAT read-only sessions. GitHub-hosted CI does not replace these tests.
+
+
+## 2026-11-24 — Windows publisher-policy production gates
+
+- [x] Add native WinTrust primary-signature verification, signer extraction from the same provider state, SHA-256 SPKI comparison and separate online-install/cache-only-runtime revocation modes in PR #139. Exact audited pre-documentation HEAD `bb457884444d14eae7e8d51cd162338c84291c56` passed CI [45403375515](https://github.com/AndreVazao/office-kit/actions/runs/45403375515) and visual regression [45403375437](https://github.com/AndreVazao/office-kit/actions/runs/45403375437); a subsequent documentation commit requires new checks.
+- [ ] Resolve issue #140: obtain the Windows system directory from a trusted OS/installer boundary rather than trusting inherited `SystemRoot`/`WINDIR`; add native decoy executable tests for `powershell.exe`, `whoami.exe` and `icacls.exe`; preserve fail-closed behavior when the trusted root cannot be established.
+- [ ] Resolve issue #141: anchor the highest accepted publisher-policy version and canonical envelope hash outside the user-writable profile; implement atomic or two-phase crash recovery; reject old-version replay, same-version/different-hash replacement and missing/cleared anchors.
+- [ ] Complete native Windows trust matrix for expired, revoked, unknown/unavailable-revocation, untrusted, tampered and multiple-signature files, plus altered/missing/ACL-insecure policy and bounded child termination.
+- [ ] Implement issue #104 installer/update verification and atomic CNG-key/policy provisioning with restrictive ACLs and recovery. The online verifier is not yet called by a production installer/update path.
+- [ ] Validate the actual commercially signed package and complete install/update/startup/uninstall flow on a physical Windows PC. GitHub-hosted runner success is not physical acceptance.
+- [ ] Keep PR #139 Draft and issue #110 open until all of the above release gates are satisfied.
+
+
+## 2026-11-25 — Windows package trust decision gate
+
+- [ ] Prototype MSIX deployment and verify OS-enforced package signature/publisher identity on every supported Windows baseline; first confirm whether the required host/session/service lifecycle fits MSIX restrictions (no drivers or per-user services; session-0 per-machine services only under supported system accounts).
+- [ ] Prototype a fully verified MSI alternative only if all package payloads, cabinets, patches and custom actions are covered by the documented Windows Installer signature model; no external unsigned bootstrap scripts.
+- [ ] Select a format only after install, upgrade, rollback, repair, uninstall, retained-data and per-edition isolation tests pass for Universal, DGM-MAT and VST.
+- [ ] Establish a trusted native installer/launcher boundary before any host process can rely on inherited SystemRoot/WINDIR or launch the CNG helper.
+- [ ] Implement protected monotonic publisher-policy version/hash state with crash recovery; do not claim TPM protection until a real NV provider is physically validated.
+- [ ] Keep PR #139 Draft and Windows host startup fail-closed until issues #110, #140, #141 and the relevant #104 installer gates are satisfied.
+
+References: [MSIX signing](https://learn.microsoft.com/windows/msix/package/signing-package-overview), [MSIX desktop limitations](https://learn.microsoft.com/windows/msix/desktop/desktop-to-uwp-prepare), [fully verified MSI](https://learn.microsoft.com/en-us/windows/win32/msi/authoring-a-fully-verified-signed-installation), [MSI external cabinet signature scope](https://learn.microsoft.com/en-us/windows/win32/msi/digital-signatures-and-external-cabinet-files).
+
+
+## 2026-11-25 — verified CI checkpoint and remaining installer gate
+
+- [x] Main push CI [45221372710](https://github.com/AndreVazao/office-kit/actions/runs/45221372710) and visual [45221372578](https://github.com/AndreVazao/office-kit/actions/runs/45221372578) passed on main `027851c04ff1b23d239b90a06bfc4ef84aecf425`.
+- [x] PR #139 checkpoint `c64e45522b71cc5cc6bbcaa3d8dc4e270afa7899`: CI [45624054630](https://github.com/AndreVazao/office-kit/actions/runs/45624054630) passed all four Linux/Windows Node 22/26.13.1 jobs; visual [45624032952](https://github.com/AndreVazao/office-kit/actions/runs/45624032952) passed on the same SHA.
+- [x] PR #108 checkpoint `0bae4e7b7095863efe04d5b76f480cdcf69603d2`: CI [45564991138](https://github.com/AndreVazao/office-kit/actions/runs/45564991138) and visual [45564991305](https://github.com/AndreVazao/office-kit/actions/runs/45564991305) passed on the same SHA.
+- [ ] Reconcile PR #108's 24-commit divergence from current main and rerun its checks after rebase; keep Avatar Studio browser/GLB acceptance separate.
+- [ ] Complete #104/#110/#140/#141 trust-root, package provisioning, policy anti-replay and physical installation gates. A new documentation commit changes PR #139's head; require fresh checks for that new SHA.
+
+
+## Repository governance gate — 2026-11-26
+
+- [ ] Configure and verify a protected `main` branch/ruleset requiring PRs and current-head CI plus visual regression; block direct/force pushes and branch deletion. Tracked in issue #142. This is an administrator-level repository setting and has not been changed by automation.
+
+
+## 2026-11-27 — unsigned MSIX structural prototype and CI correction
+
+PR #139 added an isolated MSIX packaging experiment under tools/windows/msix-prototype/. On the code checkpoint 2ead8f6a544303e5525bacbe37db5c4a23c38bf5, CI [#46008048821](https://github.com/AndreVazao/office-kit/actions/runs/46008048821) passed all four Ubuntu/Windows Node 22/26.13.1 jobs and visual regression [#46008048810](https://github.com/AndreVazao/office-kit/actions/runs/46008048810) passed on the same SHA. Both Windows jobs built the .NET probe, ran the forged-SystemRoot/WINDIR check, built and unpacked the unsigned MSIX, inspected the manifest/block map/executable, and completed the existing CNG/WinTrust and three portable edition bundle tests.
+
+The MSIX output is deliberately unsigned and uses a development-only publisher. The bootstrapper executable is still a diagnostic probe: it reports GetSystemDirectoryW and package identity, then exits. It does not launch Node, authenticate a parent/child handoff, install/activate the package, demonstrate runtime PICE tamper blocking, or implement upgrade/rollback/repair/uninstall. Issues #104, #110, #140 and #141 remain open. No installer or production readiness is claimed.
+
+The preceding exact head 868769e291613ac12c02c724779943ae11c946e8 had a real test failure: windows-service-inspection.test.mjs still expected 60 seconds to be rejected after the implementation raised its maximum to 90 seconds to accommodate the 60-second CIM operation timeout plus process overhead. The test was corrected on 2ead8f6 to reject values below 250 ms and above 90 seconds, and to accept/assert the 90-second upper boundary. No failing test was skipped or suppressed.
+
+The MSIX prototype build is being hardened to refuse filesystem roots, the repository root, output paths containing the repository, reparse-point output directories and non-empty output directories. It no longer recursively deletes a caller-supplied output path. New Windows CI tests verify that a sentinel file in a non-empty output directory remains unchanged. This additional guard is awaiting validation on the next exact PR head.
+
+### 2026-11-28 — MSIX activation proof increment
+
+- [x] Sign the experimental MSIX in Windows CI with a per-job self-signed development certificate.
+- [x] Install the signed package through Add-AppxPackage and activate it through the Windows Shell AppsFolder identity.
+- [x] Verify package full/family identity and the GetSystemDirectoryW result from the packaged process; verify that the installed manifest declares Package Integrity Enforcement.
+- [x] Uninstall the prototype and remove its temporary Local Machine Trusted People certificate.
+- [ ] Test actual runtime PICE tamper blocking and package remediation.
+- [ ] Launch the edition host from a production trusted entry point and authenticate the host/launcher handoff; the current probe exits without launching Node.
+- [ ] Provision the installation-scoped CNG publisher policy and signed policy atomically during install/update.
+- [ ] Complete signed upgrade, rollback, repair, recovery, retained-data and uninstall flows for separate Universal, DGM-MAT and VST packages.
+- [ ] Validate production publisher trust, certificate/revocation matrix and physical Windows PCs.
+- [ ] Keep MSI/MSIX selection and commercial distribution blocked until the complete lifecycle and edition-isolation matrix passes.
+
+Evidence checkpoint dc8c202e89db51be93fe51b319bcd60c6d92bbc8: CI 46150519236 and visual regression 46150519209 passed on the same SHA. This was an ephemeral self-signed hosted-runner experiment, not production signing or physical-device validation. Later documentation commits require fresh exact-head checks.
+
+
+## Exact-head evidence refresh — 2026-11-29
+
+Code/test evidence checkpoint (before this documentation-only refresh): `99535de77c77356bcb1b92c54bc90ea2b67b079a`. The six documentation updates below are later commits and require fresh exact-head CI and visual validation.
+
+- Office Kit CI [#46156068893](https://github.com/AndreVazao/office-kit/actions/runs/46156068893): all four Ubuntu/Windows Node 22/26.13.1 matrix jobs passed. Both Windows jobs passed the MSIX output-directory safety checks, unsigned package build/unpack, ephemeral-certificate package signing/install/Shell activation, installed PICE process-trust-label inspection, write-handle denial check, native WinTrust/CNG tests and the Universal/DGM-MAT/VST portable bundle E2E tests.
+- Visual regression [#46156068879](https://github.com/AndreVazao/office-kit/actions/runs/46156068879): passed on the same exact HEAD.
+- The installed-package test reports `processTrustLabelAceVerified=true` and `packageExecutableWriteAccessDenied=true`. It deliberately reports `runtimeTamperBlockingVerified=false`: no offline/privileged package modification or Windows repair/remediation was simulated.
+- The MSIX entry point remains a diagnostic probe. It does not launch Node, authenticate a host process, or establish parent/child IPC. The production SystemRoot resolver still consumes inherited SystemRoot/WINDIR; a matching forged pair can still select a decoy root. Issue #140 remains open.
+- No protected monotonic publisher-policy high-water mark exists; the default anchor remains unsupported/fail-closed. Issue #141 remains open.
+
+These checks apply only to this exact GitHub-hosted CI HEAD. They do not establish commercial publisher trust, physical-PC acceptance, production installer/update/repair/uninstall, runtime PICE tamper remediation, authenticated host handoff, or anti-replay. Keep PR #139 Draft and do not merge on this evidence alone.
+
+## 2026-11-29 — installed MSIX activation milestone and remaining gates
+
+- [x] Sign the experimental MSIX with an ephemeral, per-job self-signed development certificate.
+- [x] Install with Add-AppxPackage and activate through the Windows Shell AppsFolder identity on both Windows Node matrix jobs.
+- [x] Verify package full/family identity and process image/package path from inside the packaged process.
+- [x] Inspect the installed PICE declaration and Process Trust Label ACE; verify the ordinary CI process cannot open the installed executable for writing.
+- [x] Uninstall the package and remove the temporary certificate trust entry on the hosted runners.
+- [ ] Prove runtime and privileged/offline package tamper blocking plus Windows repair/remediation.
+- [ ] Replace the diagnostic probe with a production launcher that establishes trusted OS-root provenance and authenticated Node/IPC handoff.
+- [ ] Provision the installation-scoped CNG publisher policy and protected anti-replay anchor atomically during install/update.
+- [ ] Complete per-edition signed install, upgrade, rollback, repair, retained-data and uninstall flows for Universal, DGM-MAT and VST.
+- [ ] Validate commercial publisher trust and the full certificate/revocation matrix on supported physical Windows PCs.
+
+Exact current-head evidence: PR #139 `f4714d1be24a2bf133f8c798cf9c61e3d07143ea`; CI [#46257920993](https://github.com/AndreVazao/office-kit/actions/runs/46257920993) and visual [#46257920981](https://github.com/AndreVazao/office-kit/actions/runs/46257920981) both passed on the same SHA. This is a hosted-runner integration milestone, not a production release.
+
+## 2026-11-29 — real MSIX activation test failure and correction
+
+The documentation-updated checkpoint `15a6864f241140f5e0fbde6e73438b6af30ddc79` exposed a real Windows Node 26.13.1 failure in the signed MSIX activation integration step. CI [#46269700260](https://github.com/AndreVazao/office-kit/actions/runs/46269700260) failed only in the Windows Node 26.13.1 job; Ubuntu Node 22/26 and Windows Node 22 passed. Visual regression [#46269700240](https://github.com/AndreVazao/office-kit/actions/runs/46269700240) passed on the same failing code/documentation HEAD.
+
+The failing PowerShell assertion reported that the activation marker object had no `ok` property. The test did not treat the marker as valid and the workflow remained red. The correction on code checkpoint `5acd9586d0329d030edf5c100f7d0795f1f5ef39` serializes the diagnostic result once while its compile-time anonymous type is available, writes that exact UTF-8 JSON string to both stdout and the package LocalState marker, and validates that the marker is a non-empty JSON object with the required `ok` and `probeOnly` fields before reading it. This preserves the integration assertion; it does not skip, fake or weaken it.
+
+Fresh CI and visual regression are required on the documentation-updated head created after this correction. The runs associated with `5acd958` are separate from the earlier failed run and must not be conflated. The MSIX experiment remains test-only: ephemeral self-signed publisher, hosted Windows runners, no Node launch, no authenticated IPC, no commercial trust, no privileged/runtime tamper-remediation proof and no physical-PC acceptance. Issues #104, #110, #140 and #141 remain open. PR #139 stays Draft.
+
+
+## 2026-11-29 — authenticated bootstrap handoff design
+
+- [x] Define a bounded, versioned, one-shot bootstrap-to-host frame contract and the OS peer-identity requirements in `native/windows/OfficeKit.Bootstrapper/HANDOFF_PROTOCOL.md`.
+- [x] Explicitly reject named-pipe/PID-only authentication, same-user-ACL-only trust and secrets sent over an unauthenticated channel.
+- [ ] Prove a documented Windows API method for the host to verify the actual creating process, stable process handle, executable image and package family identity.
+- [ ] Implement explicit inherited-handle allowlisting and the one-shot handoff only after the parent/child proof is reviewed.
+- [ ] Add and pass the adversarial direct-launch, same-user substitution, PID reuse, handle substitution, replay, malformed-frame and decoy-executable tests.
+
+The checked items are design/documentation work only. The diagnostic bootstrapper still does not launch Node, and the production resolver still derives System32 from inherited environment values. Issue #140 remains open; no production readiness is implied.
+
+
+## 2026-11-29 — Windows process identity API research
+
+- [x] Inventory documented APIs for process image/package queries, process-handle identity/lifetime and explicit handle inheritance in `native/windows/OfficeKit.Bootstrapper/PROCESS_IDENTITY_API_RESEARCH.md`.
+- [ ] Prove the receiving host can authenticate the actual bootstrapper creator, not merely a caller-supplied parent PID or inherited handle.
+- [ ] Build an isolated native adversarial harness for forged parent-process attributes, same-user decoys, handle substitution, process exit and replay.
+- [ ] Reject the proposed transport if creator identity cannot be established with supported documented Windows mechanisms.
+
+The completed item is API research only. It is not a transport decision or implementation. The diagnostic bootstrapper still does not launch Node, and the production resolver still derives System32 from inherited environment values. Issue #140 remains open.
+
+
+## Global audit checkpoint — 2026-12-07 13:26 UTC
+
+- **Main:** `027851c04ff1b23d239b90a06bfc4ef84aecf425`; latest repository push remains 2026-12-02 and no new main commit was observed. The repository API reports 12 open items (10 issues and two PRs); the first branches page returns 100 entries, so this is not a complete branch count.
+- **PR #139 current HEAD:** `3e3f4f196c70f0a18df6ee0e7a8fb3a44f8f06db`, open, Draft, mergeable, 158 commits, 41 files. Exact-SHA workflow lookup returns CI #46892101365 and visual #46892101377, both completed successfully. These checks predate this documentation-only checkpoint commit and must be rerun on any resulting HEAD.
+- **PR #108 current HEAD:** `37ec1fba32b6be879b448c9c511591947339549c`, open, Draft, mergeable, 244 commits, 10 files. Exact-SHA workflow lookup returns CI #46815237512 and visual #46815237554, both successful. Its recorded base SHA is `43f59f4f200041877c2cee6bbb7eb96096ce9fb8`, which differs from current main; reconcile before merge. Browser and external GLB acceptance remain separate from CI.
+- **Windows trust boundary:** `windows-system-executable.mjs` still derives SystemRoot from inherited SystemRoot/WINDIR and checks consistency, absolute drive path and UNC rejection. The native bootstrapper uses GetSystemDirectoryW but explicitly reports `probeOnly=true`; it does not yet launch the host or establish authenticated IPC. The handoff parser validates framing and fields but has no durable replay state or authenticated transport. Issues #140 and #141 remain open.
+- **Repository governance:** rulesets API returned an empty list. No administrative settings were changed. Issue #142 remains open.
+- **Product boundary:** Universal remains backend-neutral; DGM-MAT and VST adapter/session and credential boundaries remain separate. No private backend, account, credential or external infrastructure was accessed.
+- **Evidence boundary:** CI success is not physical-PC installation acceptance, commercial Authenticode validation, TPM monotonic protection, authenticated IPC, or production certification. No merge or production-readiness claim is made.
+
+
+## Global audit checkpoint — 2026-12-08 13:13 UTC
+
+- **Main:** `027851c04ff1b23d239b90a06bfc4ef84aecf425`; latest integrated commit remains the 2026-11-23 WinTrust test-removal commit. No new main commit was found.
+- **Open work:** two open Draft PRs and ten open issues. Branch search returned 94 entries on its first page; the continuation returned no additional entries.
+- **PR #139:** current HEAD `1cbea659643f27ba4c1c721c95b9c30f972a5290`, base `027851c04ff1b23d239b90a06bfc4ef84aecf425`, open, Draft, mergeable, 159 commits and 41 changed files. Exact-HEAD CI run [47830947170](https://github.com/AndreVazao/office-kit/actions/runs/47830947170) and visual run [47830947213](https://github.com/AndreVazao/office-kit/actions/runs/47830947213) both completed successfully on this SHA. Windows Node 22/26 jobs exercised native CNG, WinTrust, bootstrap probe, handoff-frame parser, process-identity lab, MSIX prototype and isolated Universal/DGM-MAT/VST bundles. Linux jobs ran cross-platform core validation; Windows-only steps were skipped there by design.
+- **PR #108:** HEAD `37ec1fba32b6be879b448c9c511591947339549c`, base SHA `43f59f4f200041877c2cee6bbb7eb96096ce9fb8`, 244 commits ahead and 24 behind current main. CI [46815237512](https://github.com/AndreVazao/office-kit/actions/runs/46815237512) and visual [46815237554](https://github.com/AndreVazao/office-kit/actions/runs/46815237554) passed on that exact PR SHA on 2026-12-02. Reconcile the base divergence and complete manual browser/GLB acceptance before integration.
+- **Security boundary:** `windows-system-executable.mjs` still derives System32 from inherited `SystemRoot`/`WINDIR`; the native bootstrapper uses `GetSystemDirectoryW` but remains probe-only and does not launch Node. `HandoffFrameProtocol.cs` validates a bounded frame and nonce format, but its own test output explicitly states that nonce is not generated/authenticated, the parser is stateless, and replay protection, sender authentication and IPC transport are not implemented. Issues #104, #110, #140 and #141 remain production gates.
+- **Evidence boundary:** successful CI includes native Windows API/CNG tests on GitHub-hosted runners and portable bundle E2E; it does not establish commercial publisher trust, protected TPM anti-rollback, a trusted production launcher, physical-PC installation/upgrade/recovery/uninstall, or live backend acceptance.
+- **Product boundary:** Universal remains backend-neutral; DGM-MAT and VST adapters/session credentials remain edition-specific. No backend, private credential, account or external infrastructure was accessed. No merge or production-readiness claim is made.
