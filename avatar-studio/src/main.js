@@ -186,7 +186,7 @@ function makeShortGreyHairCap(parent, hairMaterial, length = 1, highlightMateria
     position.setXYZ(
       index,
       x * 0.205 * (1 - 0.035 * crownLift),
-      y * 0.066 * length,
+      y * 0.092 * length,
       z * 0.166 + crownLift * 0.014
     );
   }
@@ -194,7 +194,7 @@ function makeShortGreyHairCap(parent, hairMaterial, length = 1, highlightMateria
   geometry.computeVertexNormals();
   const cap = addMesh(
     parent, geometry, hairMaterial,
-    [0, 0.218, -0.008], [1, 1, 1], "Short_Grey_Hair_Crown"
+    [0, 0.226, -0.008], [1, 1, 1], "Short_Grey_Hair_Crown"
   );
   cap.userData.identityFeature = "short-grey-hair-crown";
 
@@ -203,16 +203,16 @@ function makeShortGreyHairCap(parent, hairMaterial, length = 1, highlightMateria
     const startX = -0.126 + index * 0.042;
     const drift = index < 3 ? 0.012 : index > 4 ? -0.012 : 0.004;
     const points = [
-      [startX, 0.226, 0.105 - Math.abs(startX) * 0.12],
-      [startX + drift * 0.45, 0.267, 0.045],
-      [startX + drift, 0.278, -0.035],
-      [startX + drift * 1.25, 0.251, -0.112]
+      [startX, 0.221, 0.105 - Math.abs(startX) * 0.12],
+      [startX + drift * 0.45, 0.253, 0.045],
+      [startX + drift, 0.262, -0.035],
+      [startX + drift * 1.25, 0.238, -0.112]
     ];
     const curve = new THREE.CatmullRomCurve3(
       points.map(([x, y, z]) => new THREE.Vector3(x, y, z))
     );
     const strand = addMesh(
-      parent, new THREE.TubeGeometry(curve, 18, 0.0032, 5, false),
+      parent, new THREE.TubeGeometry(curve, 18, 0.0024, 5, false),
       highlightMaterial, [0, 0, 0], [1, 1, 1],
       "Short_Grey_Crown_Strand_" + index
     );
@@ -517,7 +517,7 @@ function buildHuman(config) {
     const shoulderX = side * shoulderWidth * 0.78;
     const elbowX = side * (shoulderWidth * 0.98);
     const handX = side * (shoulderWidth * 1.05);
-    const shoulderMesh = ellipsoid(root, jacket, [shoulderX, 1.56, 0], [0.14 * shoulder, 0.15, 0.14], "Shoulder");
+    const shoulderMesh = ellipsoid(root, jacket, [shoulderX, 1.56, 0], [0.118 * shoulder, 0.132, 0.118], "Shoulder");
     shoulderMesh.userData.rigBlendBones = ["Chest", "UpperArm_" + (side < 0 ? "L" : "R")];
     makeLimb(root, jacket, [shoulderX, 1.53, 0], [elbowX, 1.18, 0.015], 0.105, "UpperArm_" + (side < 0 ? "L" : "R"));
     makeLimb(root, jacket, [elbowX, 1.18, 0.015], [handX, 0.88, 0.05], 0.078, "Forearm_" + (side < 0 ? "L" : "R"));
@@ -643,9 +643,9 @@ function buildHuman(config) {
 
   if (config.beard !== "none") {
     if (config.beard === "full" && config.preset === "andre") {
-      makePhotoBeard(head, beard, 1.12, 1.08);
+      makePhotoBeard(head, beard, 0.94, 0.94);
       const mustacheMaterial = material(config.hair === "silver" ? "#596168" : "#4a403a");
-      const mustacheLeft = ellipsoid(head, mustacheMaterial, [-0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_L");
+      const mustacheLeft = ellipsoid(head, mustacheMaterial, [-0.047, -0.108, 0.192], [0.066, 0.019, 0.021], "Mustache_L");
       const mustacheRight = ellipsoid(head, mustacheMaterial, [0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_R");
       mustacheLeft.rotation.z = -0.10;
       mustacheRight.rotation.z = 0.10;
