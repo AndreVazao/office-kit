@@ -61,6 +61,7 @@ function makeClusteredGeometry(source, cellSize) {
   const color = source.getAttribute("color");
   const normal = source.getAttribute("normal");
   const tangent = source.getAttribute("tangent");
+  const normalPrecision = Math.max(4, Math.round(20 / (1 + cellSize / (diagonal * 0.025))));
   const skinIndex = source.getAttribute("skinIndex");
   const skinWeight = source.getAttribute("skinWeight");
   const bounds = new THREE.Box3().setFromBufferAttribute(position);
@@ -84,7 +85,6 @@ function makeClusteredGeometry(source, cellSize) {
     // island can merge, while the 0/1 seam remains in a different bucket.
     const uvKey = uv ? Math.round(normalizedAttributeValue(uv, sourceVertex, 0) / uvCellSize) + ":" + Math.round(normalizedAttributeValue(uv, sourceVertex, 1) / uvCellSize) : "";
     const uv2Key = uv2 ? Math.round(normalizedAttributeValue(uv2, sourceVertex, 0) / uvCellSize) + ":" + Math.round(normalizedAttributeValue(uv2, sourceVertex, 1) / uvCellSize) : "";
-    const normalPrecision = Math.max(4, Math.round(20 / (1 + cellSize / (diagonal * 0.025))));
     const normalKey = normal ? [
       Math.round(normal.getX(sourceVertex) * normalPrecision),
       Math.round(normal.getY(sourceVertex) * normalPrecision),
@@ -331,7 +331,7 @@ function simplifyToBudget(source, targetTriangles) {
   let bestFallback = null;
   let bestFallbackTriangles = sourceTriangles;
 
-  for (let attempt = 0; attempt < 18; attempt += 1) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
     const cellSize = (low + high) / 2;
     const candidate = makeClusteredGeometry(source, cellSize);
     const triangles = geometryTriangles(candidate);
