@@ -20,7 +20,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.0;
 viewport.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -30,12 +30,12 @@ controls.minDistance = 2.7;
 controls.maxDistance = 10;
 controls.maxPolarAngle = Math.PI * 0.995; // Permit the explicit top-down inspection view.
 
-scene.add(new THREE.HemisphereLight(0xdce9ff, 0x293347, 2.1));
-const keyLight = new THREE.DirectionalLight(0xffffff, 3.0);
+scene.add(new THREE.HemisphereLight(0xdce9ff, 0x293347, 1.4));
+const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
 keyLight.position.set(4, 7, 5);
 keyLight.castShadow = true;
 scene.add(keyLight);
-const fillLight = new THREE.DirectionalLight(0x8eb8ff, 1.25);
+const fillLight = new THREE.DirectionalLight(0x8eb8ff, 0.7);
 fillLight.position.set(-4, 3, -3);
 scene.add(fillLight);
 
@@ -186,7 +186,7 @@ function makeShortGreyHairCap(parent, hairMaterial, length = 1, highlightMateria
     position.setXYZ(
       index,
       x * 0.205 * (1 - 0.035 * crownLift),
-      y * 0.092 * length,
+      y * 0.12 * length,
       z * 0.166 + crownLift * 0.014
     );
   }
@@ -194,7 +194,7 @@ function makeShortGreyHairCap(parent, hairMaterial, length = 1, highlightMateria
   geometry.computeVertexNormals();
   const cap = addMesh(
     parent, geometry, hairMaterial,
-    [0, 0.226, -0.008], [1, 1, 1], "Short_Grey_Hair_Crown"
+    [0, 0.22, -0.008], [1, 1, 1], "Short_Grey_Hair_Crown"
   );
   cap.userData.identityFeature = "short-grey-hair-crown";
 
@@ -348,8 +348,8 @@ function makePhotoNose(parent, skinMaterial, size = 1) {
 }
 
 function makePhotoBeard(parent, beardMaterial, length = 1, width = 1) {
-  // Sculpted volume sits under the silhouette so the beard reads in profile,
-  // not as a thin extruded card. The lower contour narrows into a soft chin point.
+  // A compact, sculpted beard follows the lower jaw and tapers below the chin.
+  // The upper cheeks stay exposed so the eyes, nose, mouth and face shape remain readable.
   const makeMass = (name, center, scale, side = 0) => {
     const geometry = new THREE.SphereGeometry(1, 40, 32);
     const positions = geometry.getAttribute("position");
@@ -358,14 +358,14 @@ function makePhotoBeard(parent, beardMaterial, length = 1, width = 1) {
       const y = positions.getY(i);
       const z = positions.getZ(i);
       const lowerTaper = THREE.MathUtils.smoothstep(-y, 0.12, 0.96);
-      const cheekFullness = 1 + 0.13 * Math.exp(-Math.pow((y + 0.08) / 0.42, 2));
-      const taper = THREE.MathUtils.lerp(1, 0.48, lowerTaper);
-      const sideSweep = side === 0 ? 1 : 1 - 0.12 * Math.max(0, -y);
+      const cheekFullness = 1 + 0.10 * Math.exp(-Math.pow((y + 0.08) / 0.42, 2));
+      const taper = THREE.MathUtils.lerp(1, 0.52, lowerTaper);
+      const sideSweep = side === 0 ? 1 : 1 - 0.10 * Math.max(0, -y);
       positions.setXYZ(
         i,
         x * scale[0] * cheekFullness * taper * sideSweep,
         y * scale[1],
-        z * scale[2] * (1 + 0.16 * Math.max(0, z))
+        z * scale[2] * (1 + 0.12 * Math.max(0, z))
       );
     }
     positions.needsUpdate = true;
@@ -379,61 +379,50 @@ function makePhotoBeard(parent, beardMaterial, length = 1, width = 1) {
     return mesh;
   };
 
-  // Two cheek/jaw lobes merge into a deeper central chin mass; all overlap
-  // deliberately to avoid visible seams at front and three-quarter angles.
-  // Keep the central upper-lip opening clear; the chin mass starts below it.
-  makeMass("Beard_Volume_Central", [0, -0.335 * length, 0.105], [0.16 * width, 0.15 * length, 0.072], 0);
+  makeMass("Beard_Volume_Central", [0, -0.285 * length, 0.105], [0.125 * width, 0.105 * length, 0.06], 0);
   for (const side of [-1, 1]) {
     makeMass(
       side < 0 ? "Beard_Volume_Cheek_L" : "Beard_Volume_Cheek_R",
-      [side * 0.105 * width, -0.165 * length, 0.105],
-      [0.085 * width, 0.12 * length, 0.068],
+      [side * 0.095 * width, -0.16 * length, 0.105],
+      [0.075 * width, 0.09 * length, 0.058],
       side
     );
     makeMass(
       side < 0 ? "Beard_Volume_Jaw_L" : "Beard_Volume_Jaw_R",
-      [side * 0.083 * width, -0.305 * length, 0.095],
-      [0.09 * width, 0.13 * length, 0.072],
+      [side * 0.072 * width, -0.265 * length, 0.095],
+      [0.072 * width, 0.09 * length, 0.06],
       side
     );
   }
 
   const shape = new THREE.Shape();
-  shape.moveTo(-0.174 * width, -0.055);
-  shape.bezierCurveTo(-0.205 * width, -0.105, -0.198 * width, -0.235 * length, -0.145 * width, -0.315 * length);
-  shape.bezierCurveTo(-0.105 * width, -0.385 * length, -0.052 * width, -0.435 * length, 0, -0.448 * length);
-  shape.bezierCurveTo(0.052 * width, -0.435 * length, 0.105 * width, -0.385 * length, 0.145 * width, -0.315 * length);
-  shape.bezierCurveTo(0.198 * width, -0.235 * length, 0.205 * width, -0.105, 0.174 * width, -0.055);
-  shape.bezierCurveTo(0.12 * width, -0.095, 0.075 * width, -0.16, 0, -0.185);
-  shape.bezierCurveTo(-0.075 * width, -0.16, -0.12 * width, -0.095, -0.174 * width, -0.055);
+  shape.moveTo(-0.145 * width, -0.135);
+  shape.bezierCurveTo(-0.17 * width, -0.18, -0.16 * width, -0.255 * length, -0.12 * width, -0.31 * length);
+  shape.bezierCurveTo(-0.085 * width, -0.355 * length, -0.032 * width, -0.39 * length, 0, -0.40 * length);
+  shape.bezierCurveTo(0.032 * width, -0.39 * length, 0.085 * width, -0.355 * length, 0.12 * width, -0.31 * length);
+  shape.bezierCurveTo(0.16 * width, -0.255 * length, 0.17 * width, -0.18, 0.145 * width, -0.135);
+  shape.bezierCurveTo(0.105 * width, -0.17, 0.065 * width, -0.205, 0, -0.215);
+  shape.bezierCurveTo(-0.065 * width, -0.205, -0.105 * width, -0.17, -0.145 * width, -0.135);
   const geometry = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.048, bevelEnabled: true, bevelSegments: 4,
-    steps: 1, bevelSize: 0.016, bevelThickness: 0.022, curveSegments: 24
+    depth: 0.032, bevelEnabled: true, bevelSegments: 3,
+    steps: 1, bevelSize: 0.009, bevelThickness: 0.012, curveSegments: 24
   });
   const beardMesh = addMesh(parent, geometry, beardMaterial, [0, 0, 0.145], [1, 1, 1], "Photo_Profile_Beard");
   beardMesh.userData.identityFeature = "long-tapered-grey-beard-silhouette";
 
-  // Fine, low-profile flow guides add directional texture without turning the
-  // beard into a set of raised cords. Their paths converge with the chin taper.
   const strandPaths = [];
   for (const side of [-1, 1]) {
     strandPaths.push(
-      [[side * 0.038 * width, -0.115, 0.218], [side * 0.045 * width, -0.205 * length, 0.219], [side * 0.025 * width, -0.345 * length, 0.218], [side * 0.008 * width, -0.405 * length, 0.212]],
-      [[side * 0.078 * width, -0.125, 0.216], [side * 0.084 * width, -0.225 * length, 0.218], [side * 0.046 * width, -0.345 * length, 0.216], [side * 0.018 * width, -0.405 * length, 0.211]],
-      [[side * 0.118 * width, -0.145, 0.207], [side * 0.112 * width, -0.235 * length, 0.211], [side * 0.062 * width, -0.335 * length, 0.211], [side * 0.025 * width, -0.395 * length, 0.207]]
+      [[side * 0.035 * width, -0.145, 0.205], [side * 0.04 * width, -0.22 * length, 0.208], [side * 0.022 * width, -0.32 * length, 0.205], [side * 0.008 * width, -0.365 * length, 0.20]],
+      [[side * 0.075 * width, -0.15, 0.204], [side * 0.078 * width, -0.235 * length, 0.205], [side * 0.042 * width, -0.32 * length, 0.202], [side * 0.016 * width, -0.36 * length, 0.198]],
+      [[side * 0.11 * width, -0.16, 0.195], [side * 0.102 * width, -0.24 * length, 0.198], [side * 0.058 * width, -0.31 * length, 0.197], [side * 0.024 * width, -0.35 * length, 0.193]]
     );
   }
   strandPaths.forEach((points, index) => {
-    const curve = new THREE.CatmullRomCurve3(
-      points.map(([x, y, z]) => new THREE.Vector3(x, y, z))
-    );
+    const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
     const strand = addMesh(
-      parent,
-      new THREE.TubeGeometry(curve, 22, 0.0018, 5, false),
-      beardMaterial,
-      [0, 0, 0],
-      [1, 1, 1],
-      "Beard_Flow_Guide_" + index
+      parent, new THREE.TubeGeometry(curve, 22, 0.0016, 5, false),
+      beardMaterial, [0, 0, 0], [1, 1, 1], "Beard_Flow_Guide_" + index
     );
     strand.userData.identityFeature = "beard-strand-guide";
   });
@@ -469,14 +458,14 @@ function buildHuman(config) {
   root.name = "Avatar_Human";
   const skin = material(config.skin);
   const shirt = material(config.outfit === "suit" ? "#dce4ee" : config.outfit === "tactical" ? "#4a5c4d" : "#627f9f");
-  const jacketColor = config.outfit === "suit" ? "#244b83" : config.outfit === "tactical" ? "#303e37" : "#35465d";
+  const jacketColor = config.outfit === "suit" ? "#1c3559" : config.outfit === "tactical" ? "#303e37" : "#35465d";
   const jacket = material(jacketColor);
   const trousers = material(config.outfit === "suit" ? "#202b3b" : config.outfit === "tactical" ? "#27352f" : "#303c4d");
   const shoes = material("#171d27");
   const hairColors = { silver: "#737b83", dark: "#382c27", black: "#171719", blond: "#c5a46d" };
   const hair = material(hairColors[config.hair] || "#aeb5bd");
   const hairHighlight = material(config.hair === "silver" ? "#c0c6cc" : (hairColors[config.hair] || "#aeb5bd"));
-  const beard = material(config.beardColor || (config.hair === "silver" ? "#92999e" : "#4a403a"));
+  const beard = material(config.beardColor || (config.hair === "silver" ? "#7f878d" : "#4a403a"));
   const eye = material("#222a35", 0.35);
   const build = Number(config.build);
   const shoulder = Number(config.shoulders);
@@ -517,7 +506,7 @@ function buildHuman(config) {
     const shoulderX = side * shoulderWidth * 0.78;
     const elbowX = side * (shoulderWidth * 0.98);
     const handX = side * (shoulderWidth * 1.05);
-    const shoulderMesh = ellipsoid(root, jacket, [shoulderX, 1.56, 0], [0.118 * shoulder, 0.132, 0.118], "Shoulder");
+    const shoulderMesh = ellipsoid(root, jacket, [shoulderX, 1.56, 0], [0.105 * shoulder, 0.12, 0.105], "Shoulder");
     shoulderMesh.userData.rigBlendBones = ["Chest", "UpperArm_" + (side < 0 ? "L" : "R")];
     makeLimb(root, jacket, [shoulderX, 1.53, 0], [elbowX, 1.18, 0.015], 0.105, "UpperArm_" + (side < 0 ? "L" : "R"));
     makeLimb(root, jacket, [elbowX, 1.18, 0.015], [handX, 0.88, 0.05], 0.078, "Forearm_" + (side < 0 ? "L" : "R"));
@@ -643,7 +632,7 @@ function buildHuman(config) {
 
   if (config.beard !== "none") {
     if (config.beard === "full" && config.preset === "andre") {
-      makePhotoBeard(head, beard, 0.94, 0.94);
+      makePhotoBeard(head, beard, 0.88, 0.88);
       const mustacheMaterial = material(config.hair === "silver" ? "#596168" : "#4a403a");
       const mustacheLeft = ellipsoid(head, mustacheMaterial, [-0.047, -0.108, 0.192], [0.066, 0.019, 0.021], "Mustache_L");
       const mustacheRight = ellipsoid(head, mustacheMaterial, [0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_R");
@@ -675,7 +664,7 @@ function buildHuman(config) {
       panel.userData.identityFeature = "tailored-suit-panel";
       return panel;
     };
-    const lapel = material("#355f97");
+    const lapel = material("#294a70");
     const shirtCollar = material("#e5ebf2", 0.58);
     makeFrontPanel("Lapel_L", [
       [-0.135, 1.64], [-0.045, 1.60], [-0.012, 1.31],
