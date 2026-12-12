@@ -326,12 +326,15 @@ function simplifyToBudget(source, targetTriangles) {
   bounds.getSize(size);
   const diagonal = Math.max(size.length(), POSITION_EPSILON);
   let low = diagonal / 10000;
-  let high = diagonal / 3;
+  // Search a wider simplification interval. Some generated meshes contain
+  // dense, nearly coplanar decorative geometry and need a coarser cluster
+  // size before the per-mesh allocation becomes reachable.
+  let high = diagonal / 1.5;
   let bestWithinBudget = null;
   let bestFallback = null;
   let bestFallbackTriangles = sourceTriangles;
 
-  for (let attempt = 0; attempt < 12; attempt += 1) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
     const cellSize = (low + high) / 2;
     const candidate = makeClusteredGeometry(source, cellSize);
     const triangles = geometryTriangles(candidate);
@@ -509,7 +512,10 @@ export function applyAvatarQualityVariant(root, profileId) {
   });
   meshes.forEach(assertMaterialGroupCoverage);
   const sourceTriangles = meshes.reduce((sum, mesh) => sum + geometryTriangles(mesh.geometry), 0);
-  const targetTriangles = Math.min(sourceTriangles, profile.triangleBudget);
+  // Keep a deliberate headroom margin because per-mesh clustering can
+  // stop above its proportional allocation when UV/material seams constrain
+  // vertex merging. The export gate still enforces the exact profile limit.
+  const targetTriangles = Math.min(sourceTriangles, Math.floor(profile.triangleBudget * 0.88));
   const meshBudgets = allocateTriangleBudgets(meshes, targetTriangles);
   let optimizedTriangles = 0;
   let optimizedVertices = 0;
