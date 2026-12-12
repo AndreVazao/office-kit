@@ -921,7 +921,13 @@ $("export-glb").addEventListener("click", () => {
     qualityVariant = applyAvatarQualityVariant(exportCharacter, selectedQuality);
     materialVariant = applyAvatarMaterialVariant(exportCharacter, selectedQuality);
     if (!qualityVariant.withinTriangleBudget) {
-      throw new Error("O perfil " + selectedQuality + " não atingiu o orçamento de " + qualityVariant.triangleBudget + " triângulos (resultado: " + qualityVariant.optimizedTriangles + "). Exportação bloqueada.");
+      const overBudgetMeshes = qualityVariant.meshReports
+        .filter((report) => report.outputTriangles > report.targetTriangles)
+        .sort((a, b) => (b.outputTriangles - b.targetTriangles) - (a.outputTriangles - a.targetTriangles))
+        .slice(0, 5)
+        .map((report) => report.name + ": " + report.outputTriangles + "/" + report.targetTriangles)
+        .join("; ");
+      throw new Error("O perfil " + selectedQuality + " não atingiu o orçamento de " + qualityVariant.triangleBudget + " triângulos (resultado: " + qualityVariant.optimizedTriangles + "). " + (overBudgetMeshes ? "Malhas acima da quota: " + overBudgetMeshes + ". " : "") + "Exportação bloqueada.");
     }
     if (!materialVariant.withinMaterialBudget) {
       throw new Error("O perfil " + selectedQuality + " excede o orçamento de materiais: " + materialVariant.materialCount + "/" + materialVariant.materialBudget + ". Exportação bloqueada.");
