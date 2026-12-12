@@ -1027,3 +1027,14 @@ No launcher, IPC transport, production resolver or Node startup path changed. Th
 - **Security boundary:** `windows-system-executable.mjs` still derives System32 from inherited `SystemRoot`/`WINDIR`; the native bootstrapper uses `GetSystemDirectoryW` but remains probe-only and does not launch Node. `HandoffFrameProtocol.cs` validates a bounded frame and nonce format, but its own test output explicitly states that nonce is not generated/authenticated, the parser is stateless, and replay protection, sender authentication and IPC transport are not implemented. Issues #104, #110, #140 and #141 remain production gates.
 - **Evidence boundary:** successful CI includes native Windows API/CNG tests on GitHub-hosted runners and portable bundle E2E; it does not establish commercial publisher trust, protected TPM anti-rollback, a trusted production launcher, physical-PC installation/upgrade/recovery/uninstall, or live backend acceptance.
 - **Product boundary:** Universal remains backend-neutral; DGM-MAT and VST adapters/session credentials remain edition-specific. No backend, private credential, account or external infrastructure was accessed. No merge or production-readiness claim is made.
+
+## Exact-head checkpoint — 2026-12-12
+
+- **PR #139:** open, Draft and mergeable at `0d2240391836193bc90467e6deccdc6b900d0c4e`; 165 commits ahead of main and zero behind at this audit.
+- **Exact-head CI:** run [48840649162](https://github.com/AndreVazao/office-kit/actions/runs/48840649162) passed all four Ubuntu/Windows × Node 22/26.13.1 jobs.
+- **Exact-head visual regression:** run [48840649067](https://github.com/AndreVazao/office-kit/actions/runs/48840649067) passed.
+- Windows jobs executed the System32 API probe under normal and forged matching `SystemRoot`/`WINDIR`, handoff-frame protocol checks and the process-identity adversarial lab. These remain isolated experiments: the native bootstrapper is not the production package entry point, does not launch Node and does not establish an authenticated production IPC channel.
+- Production resolver still derives System32 from inherited environment variables. Policy anti-replay still lacks a protected monotonic high-water mark. Installer provisioning, complete native certificate/revocation matrix and physical-PC acceptance remain open under #104, #110, #140 and #141.
+- Repository governance issue #142 remains open; no branch protection or ruleset settings were changed.
+- **Scope:** this checkpoint records PR #139 only. No Avatar Studio/#108, VST backend, DGM-MAT backend, main branch or external infrastructure was modified.
+- CI success is not commercial publisher trust, TPM rollback protection, production installer acceptance or physical-device certification. Keep PR #139 Draft and fail-closed.
