@@ -634,8 +634,8 @@ function buildHuman(config) {
     if (config.beard === "full" && config.preset === "andre") {
       makePhotoBeard(head, beard, 0.88, 0.88);
       const mustacheMaterial = material(config.hair === "silver" ? "#596168" : "#4a403a");
-      const mustacheLeft = ellipsoid(head, mustacheMaterial, [-0.047, -0.108, 0.192], [0.066, 0.019, 0.021], "Mustache_L");
-      const mustacheRight = ellipsoid(head, mustacheMaterial, [0.047, -0.108, 0.192], [0.078, 0.024, 0.026], "Mustache_R");
+      const mustacheLeft = ellipsoid(head, mustacheMaterial, [-0.043, -0.108, 0.195], [0.052, 0.014, 0.014], "Mustache_L");
+      const mustacheRight = ellipsoid(head, mustacheMaterial, [0.043, -0.108, 0.195], [0.052, 0.014, 0.014], "Mustache_R");
       mustacheLeft.rotation.z = -0.10;
       mustacheRight.rotation.z = 0.10;
       mustacheLeft.userData.identityFeature = "upper-lip-beard-lobe";
