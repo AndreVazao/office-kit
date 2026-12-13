@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Avatar Studio — Leitor GLB externo</title>
+  <style>
+    :root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #0b1220; color: #e5edf8; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; padding:16px 22px; background:#111c2e; border-bottom:1px solid #29384d; }
+    h1 { margin:0; font-size:19px; } header p { margin:3px 0 0; color:#9fb0c8; font-size:12px; }
+    main { display:grid; grid-template-columns:minmax(0,1fr) 310px; gap:16px; max-width:1500px; margin:auto; padding:16px; }
+    #stage { position:relative; min-height: min(76vh,850px); overflow:hidden; border:1px solid #29384d; border-radius:14px; background:radial-gradient(ellipse at 50% 35%,#26364d,#0c1422 72%); }
+    #stage canvas { display:block; width:100%; height:100%; min-height: min(76vh,850px); }
+    aside { display:flex; flex-direction:column; gap:13px; padding:16px; border:1px solid #29384d; border-radius:14px; background:#111c2e; }
+    .group { display:grid; gap:8px; } label { color:#b8c6d9; font-size:13px; }
+    input,select,button { width:100%; min-height:40px; padding:8px 10px; color:#e5edf8; background:#1b2a40; border:1px solid #3a4b63; border-radius:8px; font:inherit; }
+    input[type=range] { min-height:24px; padding:0; accent-color:#8bb8ff; }
+    button { cursor:pointer; font-weight:650; } button.primary { color:#10213a; background:#8bb8ff; border-color:#8bb8ff; }
+    button:disabled,input:disabled,select:disabled { opacity:.45; cursor:not-allowed; }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .muted { color:#91a2ba; font-size:12px; }
+    #status { min-height:44px; padding:10px; border-radius:8px; background:#18263a; color:#b8c6d9; overflow-wrap:anywhere; }
+    #clip-time { display:flex; justify-content:space-between; color:#9fb0c8; font-size:12px; font-variant-numeric:tabular-nums; }
+    .drop { padding:14px; border:1px dashed #536782; border-radius:9px; text-align:center; }
+    a { color:#a9cbff; }
+    @media(max-width:850px) { main { grid-template-columns:1fr; } #stage,#stage canvas { min-height:58vh; } }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <header>
+    <div><h1>Leitor GLB externo</h1><p>Reprodução independente dos ficheiros exportados pelo Avatar Studio · processamento local</p></div>
+    <a href="./index.html">Voltar ao Avatar Studio</a>
+  </header>
+  <main>
+    <section id="stage" aria-label="Pré-visualização 3D do ficheiro GLB"></section>
+    <aside>
+      <div class="group">
+        <label for="file">Abrir ficheiro GLB</label>
+        <div class="drop"><input id="file" type="file" accept=".glb,model/gltf-binary"></div>
+        <span class="muted">O ficheiro é lido localmente no navegador. Não é enviado para qualquer servidor.</span>
+      </div>
+      <div class="group">
+        <label for="clip">Animação</label>
+        <select id="clip" disabled><option>Carrega um GLB com animações</option></select>
+      </div>
+      <div class="row">
+        <button id="play" class="primary" disabled>Reproduzir</button>
+        <button id="stop" disabled>Parar</button>
+      </div>
+      <div class="group">
+        <label for="timeline">Posição da animação</label>
+        <input id="timeline" type="range" min="0" max="1" step="0.001" value="0" disabled>
+        <div id="clip-time"><span>00:00.00</span><span>00:00.00</span></div>
+      </div>
+      <div class="group">
+        <label for="speed">Velocidade de reprodução</label>
+        <select id="speed">
+          <option value="0.25">0,25×</option><option value="0.5">0,5×</option>
+          <option value="0.75">0,75×</option><option value="1" selected>1×</option>
+          <option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="2">2×</option>
+        </select>
+      </div>
+      <div class="group">
+        <button id="reset-camera" disabled>Recentrar câmara</button>
+      </div>
+      <div id="status" role="status" aria-live="polite">À espera de um ficheiro GLB.</div>
+      <p class="muted">Compatibilidade: glTF 2.0 binário, malhas skinned, esqueletos e clips de animação. Requer ligação à Internet para carregar Three.js na primeira abertura.</p>
+    </aside>
+  </main>
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const $ = (id) => document.getElementById(id);
+    const stage = $("stage");
+    const status = $("status");
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(stage.clientWidth, stage.clientHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    stage.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(35, stage.clientWidth / stage.clientHeight, 0.01, 1000);
+    camera.position.set(0, 1.6, 4.5);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 1, 0);
+    scene.add(new THREE.HemisphereLight(0xdce9ff, 0x263044, 2.0));
+    const key = new THREE.DirectionalLight(0xffffff, 2.5);
+    key.position.set(3, 5, 4);
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0x9bbdff, 1.0);
+    fill.position.set(-4, 2, -3);
+    scene.add(fill);
+    const grid = new THREE.GridHelper(8, 32, 0x3c526f, 0x26364d);
+    grid.position.y = -0.01;
+    scene.add(grid);
+
+    let model = null;
+    let mixer = null;
+    let actions = [];
+    let activeAction = null;
+    let activeClip = null;
+    let isPlaying = false;
+    let duration = 0;
+    let lastFrame = performance.now();
+
+    function formatTime(value) {
+      const safe = Math.max(0, Number(value) || 0);
+      const minutes = Math.floor(safe / 60);
+      const seconds = (safe % 60).toFixed(2).padStart(5, "0");
+      return String(minutes).padStart(2, "0") + ":" + seconds;
+    }
+    function updateTimeline() {
+      const time = activeAction ? Math.min(activeAction.time, duration) : 0;
+      $("timeline").value = String(duration ? time / duration : 0);
+      $("clip-time").firstElementChild.textContent = formatTime(time);
+      $("clip-time").lastElementChild.textContent = formatTime(duration);
+    }
+    function setPlaying(playing) {
+      isPlaying = Boolean(playing && activeAction);
+      if (activeAction) activeAction.paused = !isPlaying;
+      $("play").textContent = isPlaying ? "Pausar" : "Reproduzir";
+    }
+    function chooseClip(index) {
+      if (!mixer || !actions[index]) return;
+      activeAction?.stop();
+      activeClip = actions[index].clip;
+      activeAction = actions[index].action;
+      duration = activeClip.duration;
+      mixer.stopAllAction();
+      activeAction.reset();
+      activeAction.enabled = true;
+      activeAction.setLoop(THREE.LoopRepeat, Infinity);
+      activeAction.clampWhenFinished = false;
+      activeAction.play();
+      activeAction.paused = true;
+      isPlaying = false;
+      $("play").textContent = "Reproduzir";
+      $("timeline").disabled = false;
+      $("timeline").value = "0";
+      updateTimeline();
+      status.textContent = "Clip carregado: " + activeClip.name + " · " + formatTime(duration) + " · " + activeClip.tracks.length + " pistas.";
+    }
+    function fitCamera(object) {
+      const bounds = new THREE.Box3().setFromObject(object);
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.1);
+      const distance = maxDim / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5))) * 1.45;
+      controls.target.copy(center);
+      camera.position.set(center.x + maxDim * 0.08, center.y + size.y * 0.08, center.z + distance);
+      camera.near = Math.max(0.001, distance / 100);
+      camera.far = Math.max(100, distance * 100);
+      camera.updateProjectionMatrix();
+      controls.update();
+      grid.position.y = bounds.min.y;
+    }
+    async function loadFile(file) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".glb")) {
+        status.textContent = "Formato inválido. Seleciona um ficheiro .glb.";
+        return;
+      }
+      status.textContent = "A ler " + file.name + "…";
+      setPlaying(false);
+      mixer?.stopAllAction();
+      if (model) {
+        scene.remove(model);
+        model.traverse((node) => {
+          node.geometry?.dispose();
+          if (node.material) for (const mat of Array.isArray(node.material) ? node.material : [node.material]) mat.dispose();
+        });
+      }
+      model = null; mixer = null; actions = []; activeAction = null; activeClip = null; duration = 0;
+      try {
+        const buffer = await file.arrayBuffer();
+        const gltf = await new GLTFLoader().parseAsync(buffer, "");
+        model = gltf.scene;
+        scene.add(model);
+        model.updateMatrixWorld(true);
+        fitCamera(model);
+        mixer = new THREE.AnimationMixer(model);
+        actions = gltf.animations.map((clip) => ({ clip, action: mixer.clipAction(clip) }));
+        const selector = $("clip");
+        selector.replaceChildren();
+        for (const [index, item] of actions.entries()) {
+          const option = document.createElement("option");
+          option.value = String(index);
+          option.textContent = item.clip.name || "Animação " + (index + 1);
+          selector.appendChild(option);
+        }
+        selector.disabled = actions.length === 0;
+        $("play").disabled = actions.length === 0;
+        $("stop").disabled = actions.length === 0;
+        $("timeline").disabled = actions.length === 0;
+        $("reset-camera").disabled = false;
+        if (actions.length) chooseClip(0);
+        const skinned = [];
+        model.traverse((node) => { if (node.isSkinnedMesh && node.skeleton) skinned.push(node); });
+        status.textContent = "GLB carregado: " + file.name + " · " + skinned.length + " malhas skinned · " + actions.length + " animações.";
+        if (!actions.length) status.textContent += " O modelo não contém clips reproduzíveis.";
+      } catch (error) {
+        status.textContent = "Falha ao abrir GLB: " + (error?.message || String(error));
+        console.error(error);
+      }
+    }
+
+    $("file").addEventListener("change", (event) => loadFile(event.target.files?.[0]));
+    stage.addEventListener("dragover", (event) => { event.preventDefault(); });
+    stage.addEventListener("drop", (event) => { event.preventDefault(); loadFile(event.dataTransfer?.files?.[0]); });
+    $("clip").addEventListener("change", () => chooseClip(Number($("clip").value)));
+    $("play").addEventListener("click", () => {
+      if (!activeAction) return;
+      if (isPlaying) setPlaying(false);
+      else {
+        if (activeAction.time >= duration) activeAction.reset();
+        setPlaying(true);
+      }
+    });
+    $("stop").addEventListener("click", () => {
+      if (!activeAction) return;
+      setPlaying(false);
+      activeAction.reset();
+      mixer.update(0);
+      updateTimeline();
+    });
+    $("timeline").addEventListener("input", () => {
+      if (!activeAction) return;
+      const wasPlaying = isPlaying;
+      setPlaying(false);
+      activeAction.time = Number($("timeline").value) * duration;
+      mixer.update(0);
+      if (wasPlaying) setPlaying(true);
+      updateTimeline();
+    });
+    $("speed").addEventListener("change", () => { if (mixer) mixer.timeScale = Number($("speed").value); });
+    $("reset-camera").addEventListener("click", () => { if (model) fitCamera(model); });
+
+    const resize = new ResizeObserver(() => {
+      const width = Math.max(1, stage.clientWidth);
+      const height = Math.max(1, stage.clientHeight);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+    });
+    resize.observe(stage);
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const delta = Math.min((now - lastFrame) / 1000, 0.05);
+      lastFrame = now;
+      if (mixer && isPlaying) {
+        mixer.update(delta);
+        updateTimeline();
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
