@@ -30,4 +30,3 @@ jobs:
           path: visual-*.png
           if-no-files-found: warn
           retention-days: 14
-          
