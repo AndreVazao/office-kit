@@ -30,3 +30,26 @@ jobs:
           path: visual-*.png
           if-no-files-found: warn
           retention-days: 14
+
+  avatar-studio-external-glb-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Install isolated Playwright runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Execute Avatar Studio and independent GLB playback acceptance
+        run: node avatar-studio/browser-acceptance.mjs
+      - name: Upload real Avatar Studio and external playback evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: avatar-studio-external-playback-acceptance
+          path: artifacts/avatar-studio/*
+          if-no-files-found: error
+          retention-days: 14
