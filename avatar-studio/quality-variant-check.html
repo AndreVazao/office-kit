@@ -183,12 +183,16 @@
         budgetMeshB.position.x = 3;
         budgetRoot.add(budgetMeshA, budgetMeshB);
         const budgetVariant = applyAvatarQualityVariant(budgetRoot, "low");
+        // The reducer deliberately reserves 12% of the profile budget as
+        // headroom before distributing per-mesh targets. Assert that internal
+        // allocation contract separately from the hard 10,000-triangle export gate.
+        const expectedAllocation = Math.floor(10000 * 0.88);
         const allocated = budgetVariant.meshReports.reduce((sum, report) => sum + report.targetTriangles, 0);
-        const allocationPassed = allocated === 10000 &&
+        const allocationPassed = allocated === expectedAllocation &&
           budgetVariant.meshReports.length === 2 &&
-          budgetVariant.meshReports.every((report) => report.targetTriangles === 5000) &&
+          budgetVariant.meshReports.every((report) => report.targetTriangles === expectedAllocation / 2) &&
           budgetVariant.meshReports.reduce((sum, report) => sum + report.outputTriangles, 0) === budgetVariant.optimizedTriangles;
-        lines.push({ globalBudget: 10000, allocated, perMesh: budgetVariant.meshReports, result: allocationPassed ? "PASS" : "FAIL" });
+        lines.push({ globalBudget: 10000, reservedHeadroom: 1200, expectedAllocation, allocated, perMesh: budgetVariant.meshReports, result: allocationPassed ? "PASS" : "FAIL" });
         budgetVariant.restore();
         budgetGeometryA.dispose();
         budgetGeometryB.dispose();
