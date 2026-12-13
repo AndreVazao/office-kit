@@ -15,6 +15,8 @@ h1 { margin: 0; font-size: clamp(25px, 3vw, 34px); letter-spacing: -.04em; }
 h2 { margin: 0; font-size: 18px; }
 h3 { margin: 0; font-size: 13px; }
 .top-actions { display: flex; align-items: center; gap: 12px; }
+.glb-player-link { display: inline-flex; align-items: center; padding: 10px 12px; border: 1px solid #40516c; border-radius: 8px; color: #b8d2ff; text-decoration: none; font-size: 11px; font-weight: 750; white-space: nowrap; }
+.glb-player-link:hover { border-color: #7da8ed; background: #1b2a40; }
 .export-quality { display: grid; gap: 4px; color: #aab8cc; font-size: 9px; font-weight: 750; letter-spacing: .04em; }
 .export-quality select { min-width: 92px; padding: 8px 9px; }
 .status { color: #aab8cc; font-size: 12px; }
