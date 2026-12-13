@@ -113,6 +113,39 @@ try {
     throw new Error("Actual André GLB round-trip did not preserve the five animation clips and skinned meshes: " + JSON.stringify(roundTrip));
   }
 
+  const externalPage = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+  const externalErrors = [];
+  externalPage.on("pageerror", (error) => externalErrors.push(error.message));
+  externalPage.on("console", (message) => {
+    if (message.type() === "error") externalErrors.push(message.text());
+  });
+  await externalPage.goto("http://127.0.0.1:4173/glb-player.html", { waitUntil: "networkidle", timeout: 90000 });
+  await externalPage.locator("#file").setInputFiles(glbPath);
+  await externalPage.waitForFunction(() =>
+    !document.querySelector("#clip")?.disabled &&
+    document.querySelector("#clip")?.options.length === 5,
+    null, { timeout: 60000 }
+  );
+  const externalClipNames = await externalPage.locator("#clip option").evaluateAll((options) => options.map((option) => option.textContent));
+  const externalSkinnedCount = await externalPage.locator("#status").innerText();
+  const playbackChecks = [];
+  for (const clipName of ["Idle", "Walk", "Sit", "Talk", "Work"]) {
+    await externalPage.locator("#clip").selectOption({ label: clipName });
+    await externalPage.locator("#play").click();
+    await externalPage.waitForTimeout(650);
+    const progress = await externalPage.locator("#timeline").inputValue();
+    if (!(Number(progress) > 0)) {
+      throw new Error("External GLB player did not advance the timeline for clip " + clipName + ".");
+    }
+    await externalPage.locator("#play").click();
+    playbackChecks.push({ clip: clipName, timelineAdvanced: true, progress: Number(progress) });
+  }
+  if (externalErrors.length) {
+    throw new Error("External GLB player reported errors: " + externalErrors.slice(0, 10).join(" | "));
+  }
+  await externalPage.screenshot({ path: join(outputDir, "external-glb-player.png"), fullPage: true });
+  await externalPage.close();
+
   if (pageErrors.length) {
     throw new Error("Browser reported errors: " + pageErrors.slice(0, 10).join(" | "));
   }
@@ -123,7 +156,14 @@ try {
     actualAvatarGlb: "andre-high.glb",
     glbBytes: bytes.length,
     glbRoundTrip: roundTrip,
-    browserErrors: pageErrors,
+    externalPlayback: {
+      result: "PASS",
+      importedStatus: externalSkinnedCount,
+      animationClips: externalClipNames,
+      playbackChecks
+    },
+    externalPlayerScreenshot: "external-glb-player.png",
+    browserErrors: pageErrors.concat(externalErrors),
     browserDialogs
   };
   await (await import("node:fs/promises")).writeFile(join(outputDir, "acceptance-report.json"), JSON.stringify(report, null, 2) + "\n");
