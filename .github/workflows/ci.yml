@@ -25,6 +25,8 @@ jobs:
         run: npm run check
       - name: Validate example configuration JSON
         run: node -e "JSON.parse(require('node:fs').readFileSync('examples/minimal-office.json', 'utf8'))"
+      - name: Validate edition bundle test runner syntax
+        run: node --check tools/windows/edition-host-bundle-test-runner.mjs
       - name: Build all isolated edition source packages
         run: npm run build:all-editions
       - name: Validate Windows PowerShell scripts
@@ -33,7 +35,9 @@ jobs:
         run: |
           $scripts = @(
             "tools/windows/build-host-bundle.ps1",
-            "tools/windows/test-host-bundle.ps1"
+            "tools/windows/test-host-bundle.ps1",
+            "tools/windows/build-edition-host-bundle.ps1",
+            "tools/windows/test-edition-host-bundle.ps1"
           )
           foreach ($script in $scripts) {
             $tokens = $null
@@ -55,6 +59,11 @@ jobs:
       - name: Publish Windows CNG host
         if: runner.os == 'Windows'
         run: dotnet publish native/windows/OfficeKit.CngHost/OfficeKit.CngHost.csproj --configuration Release --runtime win-x64 --self-contained true --output artifacts/windows-cng
+      - name: Exercise authenticated publisher policy CNG bootstrap
+        if: runner.os == 'Windows'
+        env:
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\\artifacts\\windows-cng\\OfficeKit.CngHost.exe
+        run: node --test packages/windows-host/test/publisher-policy.integration.test.mjs
       - name: Validate TPM capability response parser
         if: runner.os == 'Windows'
         run: dotnet run --project native/windows/OfficeKit.CngHost.ProtocolTests/OfficeKit.CngHost.ProtocolTests.csproj --configuration Release
@@ -68,11 +77,9 @@ jobs:
         env:
           OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
         run: node --test packages/windows-host/test/secret-vault.integration.test.mjs
-      - name: Exercise VST CNG token vault through VST host composition
+      - name: Exercise VST memory-only session token lifecycle
         if: runner.os == 'Windows'
-        env:
-          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
-        run: node --test packages/scene-engine/test/vst-windows-host.cng.integration.test.mjs
+        run: node --test packages/scene-engine/test/vst-windows-host.session.integration.test.mjs
       - name: Exercise CNG-protected incident journal across host restarts
         if: runner.os == 'Windows'
         env:
@@ -93,3 +100,25 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./tools/windows/test-host-bundle.ps1 -BundleDirectory artifacts/windows-host-bundle
+      - name: Build DGM-MAT portable Windows bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+        run: ./tools/windows/build-edition-host-bundle.ps1 -Edition DGM-MAT -OutputDirectory artifacts/windows-host-bundle-dgmat
+      - name: Test DGM-MAT portable Windows bundle
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./tools/windows/test-edition-host-bundle.ps1 -Edition DGM-MAT -BundleDirectory artifacts/windows-host-bundle-dgmat
+      - name: Build VST portable Windows bundle
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+        run: ./tools/windows/build-edition-host-bundle.ps1 -Edition VST -OutputDirectory artifacts/windows-host-bundle-vst
+      - name: Test VST portable Windows bundle
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        shell: pwsh
+        run: ./tools/windows/test-edition-host-bundle.ps1 -Edition VST -BundleDirectory artifacts/windows-host-bundle-vst

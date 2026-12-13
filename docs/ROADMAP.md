@@ -47,7 +47,16 @@ O roteiro é faseado por risco e evidência. Uma fase só fica concluída quando
 - Não fazer varrimento indiscriminado de rede, contornar autenticação nem guardar segredos.
 - Testar falsos positivos, endpoint inválido, autenticação ausente, permissões, timeout e exposição de dados.
 
-**Estado:** requisito futuro documentado, ainda não implementado.
+**Estado em 2026-11-23:** contrato neutro v1 integrado pela PR #127. HEAD final da PR `21d91276fc7d8e0c1bf39294ea5adb5712e7d929`; CI #45191831553 e regressão visual #45191831480 passaram nesse SHA exato. A main está em `68bb09ea21ff03d40c74bee49666ea34aa79fa6e`. O contrato puro não executa I/O nem rede; conectores, probes consentidos e UX de seleção/ativação continuam pendentes.
+
+- [x] Contrato neutro de candidato, fontes, evidência, capacidades e estados de validação.
+- [x] Inclusão do módulo genérico nas três allowlists de edição.
+- [x] Regras de endpoint: HTTPS remoto, HTTP loopback, sem credenciais/query/fragment.
+- [x] Evidência enumerada e capacidades declaradas sem concessão de permissões.
+- [ ] Conectores reais de fontes e catálogo versionado.
+- [ ] Health-check de leitura com consentimento, timeout e escopo explícito.
+- [ ] Assistente de escolha/ativação humana.
+- [ ] Testes de segurança e integração em ambientes reais.
 
 ## Fase 6 — runtime e adaptador de referência
 - Definir interface pública de adaptador.
@@ -418,13 +427,14 @@ O primeiro incremento de código valida snapshots neutros e evita mostrar estado
 - [ ] Add independent CPU/memory budgets for renderer and backend; detect hardware at install and runtime, apply hysteresis, allow manual override and recover quality as resources return.
 - [ ] Validate on low-resource Windows and stronger desktop hardware without making the test PC a feature ceiling.
 
-## Next implementation order after the portable Windows bundle gate
-1. Complete and merge the portable Windows host bundle only after Linux, Windows E2E and visual regression pass on the same HEAD.
-2. Implement the installable Windows host lifecycle (install/start/health/stop/restart/uninstall/upgrade/rollback/data retention) without touching existing DGM-MAT or VST installations.
-3. Implement hardware capability discovery and dynamic resource budgets, separating renderer cost from backend resources.
-4. Implement Office Health & Recovery incident contracts, safe diagnostic probes, redaction and bounded recovery.
-5. Implement social simulation independent of backend and renderer FPS, then renderer-tier equivalence.
-6. Implement and validate the four physical scenarios: Universal offline, DGM-MAT read-only, VST read-only and standalone offline.
+## Next implementation order after the portable Windows bundle gate — 2026-11-23
+1. Implement and validate the installer-authenticated Windows publisher policy, exact signer binding and bounded revocation policy; keep startup fail-closed until complete.
+2. Deliver independent MSI/MSIX install, upgrade, rollback/recovery, uninstall and data-retention flows for Universal, DGM-MAT and VST.
+3. Integrate signed-license verification and durable activation into each edition's host with isolated namespaces, platform identity and backup/recovery.
+4. Correct the VST public `/health` versus private authentication boundary; a public health failure must not invalidate the private session.
+5. Keep VST PAPER controls blocked until issue #121 has an atomic backend-enforced PAPER-only contract; implement remote Tailscale Serve only after issue #124 security and physical E2E gates pass.
+6. Implement a real consented TPM 2.0 monotonic provider and physical recovery tests; do not promote protected writes based on metadata probes or fake anchors.
+7. Deliver native Linux/macOS/Android hosts and platform-native keystores, then run real-device installation and lifecycle tests.
 7. Generate the Desktop Commander installation/test prompt only after the package passes automated release gates. Never use live trading or destructive DGM-MAT operations during validation.
 ### Estado do primeiro incremento de código — PR #55 branch
 - [x] Criar protótipo puro do motor social local, com seed QA, atividades variáveis e sem autoridade operacional.
@@ -525,7 +535,11 @@ O primeiro incremento de código valida snapshots neutros e evita mostrar estado
 - [ ] Wire the DGM-MAT session provider into a DGM-MAT-only Windows host composition root.
 - [ ] Verify the live `/runtime/state` and `/auth/session` contracts against the running local DGM-MAT instance without enabling writes.
 - [ ] Run the full DGM-MAT edition workflow and validate on a physical PC. Unit/fake tests are not live integration.
-- [ ] Implement the VST adapter separately; keep VST credentials and code out of Universal and DGM-MAT.
+- [x] Implement the VST read-only cockpit adapter separately; keep VST credentials and code out of Universal and DGM-MAT. It consumes the fixed 12-route GET allowlist, uses a memory-only session token and redacts claim tokens/credentials/private paths.
+- [ ] Complete the fixed `POST /assistant/message` bridge with backend-enforced scopes, PAPER command refusal, no automatic retries and 401/403/connectivity separation (Phase 2 branch under validation).
+- [ ] Reconcile real research task states and request IDs from backend snapshots (Phase 3).
+- [ ] Add PAPER controls only through the existing VST routes and their backend permissions (Phase 4).
+- [ ] Validate live E2E and LAN/Tailscale identity/transport (Phase 5); Android and distribution remain later gates.
 
 ## PR #61 — merged validation record (2026-11-10)
 - [x] Linux CI passed on final PR HEAD `ded5a449b452fdf56048ff547279fe3b06ddda23`.
@@ -533,7 +547,7 @@ O primeiro incremento de código valida snapshots neutros e evita mostrar estado
 - [x] Visual regression passed on that exact HEAD.
 - [x] PR #61 merged; merge commit `43adb778b8e03d85c1766f5f1bc68ca15ecea027`.
 - [ ] Integrate OfficeConnectionSupervisor with the installed host lifecycle.
-- [ ] Implement and validate real DGM-MAT and VST adapters in their isolated editions; VST adapter remains unimplemented.
+- [ ] Validate real DGM-MAT and VST backend sessions and physical-PC installation in their isolated editions.
 - [ ] Complete physical-PC install/lifecycle tests; do not treat CI bundle tests as physical validation.
 - [ ] Complete production signing and MSI/MSIX installer, upgrade/rollback and explicit uninstall/data-retention behavior.
 
@@ -647,11 +661,11 @@ O coordenador atual é uma camada de orquestração com driver/store injetados; 
 
 - [x] Implementar entrypoint VST separado e manter o entrypoint genérico independente.
 - [x] Limitar o adapter a loopback autenticado `GET /observer/summary` com `X-Token`, sem redirects, rede remota ou rotas de escrita.
-- [x] Compor host Windows VST com namespace CNG `vst.local-api`; provisioning/removal exigem consentimento explícito e ligação é manual.
+- [x] Compor host Windows VST com token de controlo apenas em memória durante a sessão; definir/limpar exige consentimento explícito e a ligação é manual.
 - [x] Não inventar agentes/tarefas; manter `executionAuthorized=false`, `allowRiskBearingActions=false` e readiness `unverified`.
 - [x] Adicionar testes de contrato/frescor, segredo, sessão, cancelamento, reconnect e isolamento dos tarballs das três edições.
 - [x] Checkpoint de implementação `3aff126095e4af10d16ea65fccaeb58be983eb43`: CI #43230962819 e regressão visual #43230962934 passaram no mesmo HEAD; Linux/Windows Node 22 e Node 26.13.1 aprovados.
-- [x] Teste VST CNG/SQLite passou em Windows Node 22 e Node 26.13.1, incluindo persistência cifrada, não exportabilidade, close/reopen, GET autenticado e remoção explícita; o teste usa host factory injetada e resposta observer simulada.
+- [x] Teste VST de sessão efémera passou em CI quando adicionado: token não persistido, GET autenticado e limpeza em disconnect/close; a resposta HTTP é simulada, não prova compatibilidade live.
 - [x] Bundle Windows portátil E2E passou nos dois runtimes Windows; launcher rejeitou publisher CI não confiável e os testes locais SQLite/CNG de identidade passaram.
 - [x] PR #78 squash-merged em `28e52d500490501a2a9a6d08cd3ca6ddad8ce8d5`; HEAD final `df35a02098cce866deada73bd5c42ec4e3361811` passou Linux/Windows Node 22/26.13.1 (CI #43231720295) e Chromium visual ( #43231720515).
 - [ ] Executar live E2E read-only contra uma instância VST real; verificar o contrato de rota, autenticação, campos e semântica do timestamp.
@@ -775,6 +789,86 @@ A passing native-helper CI job is not evidence that a TPM was present, that TBS 
 
 ### Windows edition host entrypoints — 2026-11-17
 
-- [ ] Validate isolated DGM-MAT/VST Windows CLI entrypoints with explicit connect/disconnect and no credential transport through argv or logs (implementation branch: `feat/edition-specific-windows-cli-2026-11-17`).
+- [x] Integrate isolated DGM-MAT/VST Windows CLI entrypoints with explicit connect/disconnect and no credential transport through argv or logs (PR #106; final PR HEAD `14c9e8d9e3863042fa1eba51db7133433df359ba`; CI #44102217430 and visual #44102217301 passed on that SHA).
 - [ ] Extend the Windows portable bundle builder to three independent allowlists and run artifact-content plus per-edition install/start/health/uninstall smoke tests.
 - [ ] Deliver signed MSI/MSIX installers with upgrade, rollback, recovery and uninstall validation. Source-package CLI entrypoints do not satisfy this gate.
+
+
+### 2026-11-17 — Windows edition bundle increment (pending validation)
+
+- [ ] Validate the DGM-MAT and VST portable Windows bundle builder derived from the exact source-package allowlists.
+- [ ] Validate artifact-content exclusion, trusted CI-only helper signing, shipped launcher startup, disconnected JSON-lines control and edition-scoped data roots on Windows Node 22 and Node 26.
+- [ ] Keep Universal's existing launcher/data root unchanged.
+- [ ] After this portable-bundle gate, implement MSI/MSIX installation, upgrade, rollback/recovery, complete uninstall and production publisher signing. Portable bundles do not satisfy the installer gate.
+- [ ] Continue Linux/macOS/Android native hosts and platform-native keystores separately.
+
+
+## 2026-11-21 — Exact-head validation checkpoint
+
+- [x] Validate the Universal, DGM-MAT and VST portable Windows bundles at final PR #107 HEAD `75fd8d027d69d49fc11c0b20f7e1d58d5eece0e4` (CI run [44911614409](https://github.com/AndreVazao/office-kit/actions/runs/44911614409)); squash merge `b27136a974d25bb1f3572a5bdb8700f359ac2627`.
+- [x] Validate browser visual regression at the same final PR HEAD (run [44911614342](https://github.com/AndreVazao/office-kit/actions/runs/44911614342)).
+- [ ] Implement issue #110: authenticated installer-provisioned publisher policy, SPKI pinning, exact WinTrust signature-index/signer binding, strict revocation behavior and bounded verification. Current document is design-only.
+- [ ] Implement issue #110 and validate the production publisher policy on native Windows before commercial distribution. PR #107 is already merged as a portable-bundle increment; this security gate now blocks signed commercial release, not that merge.
+- [ ] Deliver MSI/MSIX install, upgrade, rollback/recovery, uninstall and signed publisher distribution for each Windows edition.
+- [ ] Deliver native Linux/macOS/Android hosts and platform-native keystore/install lifecycle.
+- [ ] Complete real DGM-MAT/VST read-only live E2E and physical-PC lifecycle validation.
+- [ ] Complete production licensing/activation, TPM-backed rollback protection and cross-platform backup/recovery gates tracked by issues #109 and #58.
+
+
+## 2026-11-21 — Authenticode interim decision
+
+- [x] Revert PR #107's WinVerifyTrust rewrite to the previously reviewed, bounded Get-AuthenticodeSignature baseline (commit f26f4b365a9ae48cca67bd1c2504ab4404d3846f). This removes the PR-introduced revocation-disabled path; it does not complete production publisher provisioning.
+- [ ] Replace the legacy process-environment SHA-1 thumbprint with an authenticated installer-provisioned publisher policy and SHA-256 SPKI pin.
+- [ ] Implement explicit install/update and offline-startup revocation policies, exact signature/signer binding, and native Windows positive/negative tests before commercial release.
+
+
+## 2026-11-21 — SQLite finalization crash boundary
+
+- [x] Add a real child-process termination test inside the SQLite finalization transaction (PR #111; final PR HEAD `362ac780cb7f9c31b7111ac6b7384a2179357abb`; squash merge `b8cff02dd9f74886df6c39895213cc03e31a4bbf`).
+- [x] Validate CI [44912644014](https://github.com/AndreVazao/office-kit/actions/runs/44912644014) and visual regression [44912644019](https://github.com/AndreVazao/office-kit/actions/runs/44912644019) on the exact PR HEAD; post-merge CI [44913217716](https://github.com/AndreVazao/office-kit/actions/runs/44913217716) and visual [44913217681](https://github.com/AndreVazao/office-kit/actions/runs/44913217681) passed on the merge commit.
+- [ ] Implement and validate a real Windows TPM 2.0 monotonic provider; keep writes fail-closed until provider and physical TPM validation pass.
+- [ ] Validate power-loss, TPM clear/reprovision, backup/restore and recovery on physical Windows hardware; fake-anchor process-kill tests do not satisfy these gates.
+
+
+## 2026-11-21 — lifecycle installation identity integrity
+
+- [x] Bind SQLite lifecycle records to the installation ID used as their partition on both save and load (PR #113; final PR HEAD `6c2295d569ed8b64170dcd3dcb641987b0399445`; squash merge `e4800a76747f84b35e0f14fa4babf071c2d30de2`).
+- [x] Validate Linux/Windows Node 22/26 and visual regression on the exact PR HEAD; post-merge main CI and visual regression passed on `e4800a76747f84b35e0f14fa4babf071c2d30de2`.
+- [ ] Implement a concrete least-privilege Windows installation/package driver and MSI/MSIX lifecycle; injected-driver controller tests do not prove Windows Installer or SCM behavior.
+- [ ] Validate clean install, upgrade, rollback, recovery, uninstall/data retention and reinstall on disposable Windows runners and physical PCs.
+
+
+## 2026-11-21 — licensing seat-enforcement increment
+
+- [x] Add real SQLite/WAL multi-process coverage for concurrent activation of a one-seat entitlement; exactly one of two independent Node processes can activate on the same local database. PR #115 final HEAD `0b4bbcf12716ef856f1c66e89ebdd9a07de5f590`; CI run [44916584036](https://github.com/AndreVazao/office-kit/actions/runs/44916584036) and visual run [44916584062](https://github.com/AndreVazao/office-kit/actions/runs/44916584062) passed on that SHA.
+- [ ] Integrate the registry/store into native Universal, DGM-MAT and VST host compositions without sharing edition-specific entitlements or credentials.
+- [ ] Add a production trusted issuer keyring, authenticated key rotation and signed-license verification; the current concurrency test uses a test-only verifier.
+- [ ] Add platform identity, activation/deactivation UX, backup/recovery and security review.
+- [ ] Do not claim multi-PC/offline seat enforcement: separate disconnected installations still require a central/private registry or explicit online activation policy.
+
+## 2026-11-22 — Authenticode fail-closed hardening
+
+- [x] Remove the implicit `OFFICE_KIT_CNG_SIGNER_THUMBPRINT` environment fallback from the production Windows host verifier.
+- [x] Remove the environment-variable prerequisite from DGM-MAT/VST portable launchers; missing authenticated publisher policy blocks host startup before SQLite opens.
+- [ ] Provision and authenticate publisher policy through the elevated installer; use SHA-256 SPKI identity and protected machine-scope configuration.
+- [ ] Bind the publisher identity to the exact Authenticode signature accepted by the verifier.
+- [ ] Implement explicit install/update and offline-startup revocation policies with bounded non-interactive verification.
+- [ ] Add native Windows tests for trusted positive chain, untrusted/wrong/expired/revoked/unknown signers, tampering, multi-signature selection and policy ACL/integrity failures.
+- [ ] Keep issue #110 open and block production distribution until all remaining gates pass.
+
+
+## VST cockpit safety and transport gates — 2026-11-23
+- [x] Integrate authenticated read-only cockpit snapshot (PR #118), restricted assistant bridge (PR #119), backend-sourced research tasks/evidence (PR #120) and local adapter diagnostics/recovery (PR #122).
+- [x] Separate public `GET /health` from private authenticated routes (PR #132, merge `2dcfcb6d892ebdcf454855d736a3dc086df31869`; CI [45207975655](https://github.com/AndreVazao/office-kit/actions/runs/45207975655), visual [45207975761](https://github.com/AndreVazao/office-kit/actions/runs/45207975761) passed on final PR HEAD). Public health sends no token and cannot reject private session authentication. Issue #129 closed.
+- [ ] Keep PAPER controls disabled until the backend atomically enforces PAPER mode for every control operation (issue #121).
+- [ ] Keep remote transport disabled until the exact Tailscale Serve HTTPS, paired-device identity, scope/revocation, redirect/DNS and unknown-POST-outcome requirements in issue #124 pass.
+- [ ] Complete live VST E2E and physical Windows/Android tailnet validation.
+- [x] Resolve all four Windows CNG nullable `AlgorithmGroup` dereferences without suppressing nullable analysis (PR #133, merge `d97522e5f3797ee232e5fde74185805eb5a13aea`; CI [45211264089](https://github.com/AndreVazao/office-kit/actions/runs/45211264089), visual [45211264197](https://github.com/AndreVazao/office-kit/actions/runs/45211264197) passed on final PR HEAD). Issue #130 closed.
+
+## 2026-11-23 — verified integration checkpoint
+
+- [x] Integrate PR #132: VST public health is separated from private session authentication; exact PR HEAD CI and visual checks passed; issue #129 closed.
+- [x] Integrate PR #133: null-safe CNG algorithm-group validation and focused tests; exact PR HEAD Linux/Windows Node 22/26 CI and visual checks passed; both Windows native builds and protocol tests passed; issue #130 closed.
+- [ ] Implement issue #110 production Authenticode policy. Current Windows host remains deliberately fail-closed without an authenticated installer-provisioned publisher policy. No commercial distribution until SPKI pinning, signature-index binding, revocation behavior and native trust tests pass.
+- [ ] Complete #104 native installers/lifecycle, #109 host-integrated production licensing, #58 TPM-backed anti-rollback and physical recovery, #57 live DGM-MAT, #121 backend PAPER enforcement and #124 private VST transport.
+- [ ] Validate physical Windows installation and live VST/DGM-MAT read-only sessions. GitHub-hosted CI does not replace these tests.

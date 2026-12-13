@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { constants, createHash, createHmac, createPublicKey, randomBytes, randomUUID, verify as verifySignature } from "node:crypto";
 import {
   closeSync,
   fsyncSync,
@@ -30,6 +30,412 @@ import { SqliteMonotonicCheckpointCoordinator } from "../../scene-engine/src/sql
 import { MonotonicIncidentWriter } from "../../scene-engine/src/monotonic-incident-writer.mjs";
 
 const INSTALLATION_ID_PATTERN = /^officekit-[a-f0-9]{32}$/;
+
+const PUBLISHER_POLICY_FORMAT = "officekit-publisher-policy-envelope-v1";
+const PUBLISHER_POLICY_EDITION_SET = new Set(["universal", "dgmat", "vst"]);
+const PUBLISHER_POLICY_INSTALL_REVOCATION = "online-chain-exclude-root-fail-closed";
+const PUBLISHER_POLICY_RUNTIME_REVOCATION = "cache-only-chain-exclude-root-fail-closed";
+const PUBLISHER_POLICY_PAYLOAD_KEYS = [
+  "schemaVersion",
+  "productId",
+  "edition",
+  "installationId",
+  "keyName",
+  "policyVersion",
+  "createdAt",
+  "publisherSpkiSha256",
+  "signatureIndex",
+  "revocationPolicy"
+];
+const PUBLISHER_POLICY_ENVELOPE_KEYS = ["format", "keyName", "payload", "signature"];
+
+function publisherPolicyKeyName(installationId) {
+  if (typeof installationId !== "string" || !INSTALLATION_ID_PATTERN.test(installationId)) {
+    throw new TypeError("publisher_policy_installation_id_invalid");
+  }
+  return `okp-${createHash("sha256").update(installationId, "utf8").digest("hex").slice(0, 32)}`;
+}
+
+function assertExactKeys(value, expectedKeys, errorCode) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(errorCode);
+  }
+  const actual = Object.keys(value);
+  if (actual.length !== expectedKeys.length || expectedKeys.some(key => !Object.hasOwn(value, key))) {
+    throw new TypeError(errorCode);
+  }
+}
+
+function toPolicyBytes(value, errorCode, maxBytes) {
+  if (!Buffer.isBuffer(value) && !(value instanceof Uint8Array) && typeof value !== "string") {
+    throw new TypeError(errorCode);
+  }
+  const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value);
+  if (bytes.length < 1 || bytes.length > maxBytes) throw new RangeError(errorCode);
+  return bytes;
+}
+
+function decodeCanonicalBase64(value, errorCode, maxBytes) {
+  if (typeof value !== "string" || value.length === 0 || value.length > Math.ceil(maxBytes * 4 / 3) + 8) {
+    throw new TypeError(errorCode);
+  }
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+    throw new TypeError(errorCode);
+  }
+  const bytes = Buffer.from(value, "base64");
+  if (bytes.length < 1 || bytes.length > maxBytes || bytes.toString("base64") !== value) {
+    throw new TypeError(errorCode);
+  }
+  return bytes;
+}
+
+function validatePublisherPolicyFields(policy) {
+  assertExactKeys(policy, PUBLISHER_POLICY_PAYLOAD_KEYS, "publisher_policy_payload_schema_invalid");
+  if (policy.schemaVersion !== 1 || policy.productId !== "office-kit") {
+    throw new TypeError("publisher_policy_payload_version_invalid");
+  }
+  if (!PUBLISHER_POLICY_EDITION_SET.has(policy.edition)) {
+    throw new TypeError("publisher_policy_edition_invalid");
+  }
+  if (typeof policy.installationId !== "string" || !INSTALLATION_ID_PATTERN.test(policy.installationId)) {
+    throw new TypeError("publisher_policy_installation_id_invalid");
+  }
+  if (policy.keyName !== publisherPolicyKeyName(policy.installationId)) {
+    throw new TypeError("publisher_policy_key_name_invalid");
+  }
+  if (!Number.isSafeInteger(policy.policyVersion) || policy.policyVersion < 1) {
+    throw new TypeError("publisher_policy_version_invalid");
+  }
+  if (typeof policy.createdAt !== "string") {
+    throw new TypeError("publisher_policy_created_at_invalid");
+  }
+  const createdAt = new Date(policy.createdAt);
+  if (!Number.isFinite(createdAt.getTime()) || createdAt.toISOString() !== policy.createdAt) {
+    throw new TypeError("publisher_policy_created_at_invalid");
+  }
+  if (typeof policy.publisherSpkiSha256 !== "string" || !/^[0-9a-f]{64}$/.test(policy.publisherSpkiSha256)) {
+    throw new TypeError("publisher_policy_publisher_spki_invalid");
+  }
+  if (policy.signatureIndex !== 0) {
+    throw new TypeError("publisher_policy_signature_index_unsupported");
+  }
+  assertExactKeys(policy.revocationPolicy, ["installUpdate", "runtimeStartup"], "publisher_policy_revocation_schema_invalid");
+  if (policy.revocationPolicy.installUpdate !== PUBLISHER_POLICY_INSTALL_REVOCATION
+      || policy.revocationPolicy.runtimeStartup !== PUBLISHER_POLICY_RUNTIME_REVOCATION) {
+    throw new TypeError("publisher_policy_revocation_policy_invalid");
+  }
+  return policy;
+}
+
+function parseCanonicalPublisherPolicyPayload(payloadBytes) {
+  const bytes = toPolicyBytes(payloadBytes, "publisher_policy_payload_size_invalid", 65536);
+  const text = bytes.toString("utf8");
+  if (!Buffer.from(text, "utf8").equals(bytes)) throw new TypeError("publisher_policy_payload_encoding_invalid");
+
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new TypeError("publisher_policy_payload_json_invalid");
+  }
+  validatePublisherPolicyFields(parsed);
+
+  const canonical = {
+    schemaVersion: parsed.schemaVersion,
+    productId: parsed.productId,
+    edition: parsed.edition,
+    installationId: parsed.installationId,
+    keyName: parsed.keyName,
+    policyVersion: parsed.policyVersion,
+    createdAt: parsed.createdAt,
+    publisherSpkiSha256: parsed.publisherSpkiSha256,
+    signatureIndex: parsed.signatureIndex,
+    revocationPolicy: {
+      installUpdate: parsed.revocationPolicy.installUpdate,
+      runtimeStartup: parsed.revocationPolicy.runtimeStartup
+    }
+  };
+  if (JSON.stringify(canonical) !== text) throw new TypeError("publisher_policy_payload_noncanonical");
+  return Object.freeze({
+    ...canonical,
+    revocationPolicy: Object.freeze(canonical.revocationPolicy)
+  });
+}
+
+export function createPublisherPolicyPayload(input) {
+  assertExactKeys(input, ["edition", "installationId", "policyVersion", "createdAt", "publisherSpkiSha256"],
+    "publisher_policy_input_schema_invalid");
+  const installationId = input.installationId;
+  const policy = {
+    schemaVersion: 1,
+    productId: "office-kit",
+    edition: input.edition,
+    installationId,
+    keyName: publisherPolicyKeyName(installationId),
+    policyVersion: input.policyVersion,
+    createdAt: input.createdAt,
+    publisherSpkiSha256: typeof input.publisherSpkiSha256 === "string"
+      ? input.publisherSpkiSha256.toLowerCase()
+      : input.publisherSpkiSha256,
+    signatureIndex: 0,
+    revocationPolicy: {
+      installUpdate: PUBLISHER_POLICY_INSTALL_REVOCATION,
+      runtimeStartup: PUBLISHER_POLICY_RUNTIME_REVOCATION
+    }
+  };
+  validatePublisherPolicyFields(policy);
+  return Buffer.from(JSON.stringify(policy), "utf8");
+}
+
+export function createPublisherPolicyEnvelope({ payload, signature } = {}) {
+  const payloadBytes = toPolicyBytes(payload, "publisher_policy_payload_size_invalid", 65536);
+  const policy = parseCanonicalPublisherPolicyPayload(payloadBytes);
+  const signatureBytes = toPolicyBytes(signature, "publisher_policy_signature_invalid", 1024);
+  if (signatureBytes.length !== 384) throw new TypeError("publisher_policy_signature_size_invalid");
+  const envelope = {
+    format: PUBLISHER_POLICY_FORMAT,
+    keyName: policy.keyName,
+    payload: payloadBytes.toString("base64"),
+    signature: signatureBytes.toString("base64")
+  };
+  return Buffer.from(JSON.stringify(envelope), "utf8");
+}
+
+export function verifyPublisherPolicyEnvelope({
+  envelope,
+  publicKeySpki,
+  expectedInstallationId,
+  expectedEdition
+} = {}) {
+  const envelopeBytes = toPolicyBytes(envelope, "publisher_policy_envelope_size_invalid", 131072);
+  const envelopeText = envelopeBytes.toString("utf8");
+  if (!Buffer.from(envelopeText, "utf8").equals(envelopeBytes)) {
+    throw new TypeError("publisher_policy_envelope_encoding_invalid");
+  }
+
+  let parsedEnvelope;
+  try {
+    parsedEnvelope = JSON.parse(envelopeText);
+  } catch {
+    throw new TypeError("publisher_policy_envelope_json_invalid");
+  }
+  assertExactKeys(parsedEnvelope, PUBLISHER_POLICY_ENVELOPE_KEYS, "publisher_policy_envelope_schema_invalid");
+  const canonicalEnvelope = {
+    format: parsedEnvelope.format,
+    keyName: parsedEnvelope.keyName,
+    payload: parsedEnvelope.payload,
+    signature: parsedEnvelope.signature
+  };
+  if (JSON.stringify(canonicalEnvelope) !== envelopeText || parsedEnvelope.format !== PUBLISHER_POLICY_FORMAT) {
+    throw new TypeError("publisher_policy_envelope_noncanonical");
+  }
+
+  const payloadBytes = decodeCanonicalBase64(parsedEnvelope.payload, "publisher_policy_payload_base64_invalid", 65536);
+  const signatureBytes = decodeCanonicalBase64(parsedEnvelope.signature, "publisher_policy_signature_base64_invalid", 1024);
+  if (signatureBytes.length !== 384) throw new TypeError("publisher_policy_signature_size_invalid");
+
+  const policy = parseCanonicalPublisherPolicyPayload(payloadBytes);
+  if (parsedEnvelope.keyName !== policy.keyName) throw new TypeError("publisher_policy_envelope_key_mismatch");
+  if (expectedInstallationId !== policy.installationId) throw new TypeError("publisher_policy_installation_mismatch");
+  if (expectedEdition !== policy.edition) throw new TypeError("publisher_policy_edition_mismatch");
+
+  let publicKey;
+  try {
+    const spkiBytes = typeof publicKeySpki === "string"
+      ? decodeCanonicalBase64(publicKeySpki, "publisher_policy_verification_key_invalid", 8192)
+      : toPolicyBytes(publicKeySpki, "publisher_policy_verification_key_invalid", 8192);
+    publicKey = createPublicKey({ key: spkiBytes, format: "der", type: "spki" });
+  } catch {
+    throw new TypeError("publisher_policy_verification_key_invalid");
+  }
+  if (publicKey.asymmetricKeyType !== "rsa" || publicKey.asymmetricKeyDetails?.modulusLength !== 3072) {
+    throw new TypeError("publisher_policy_verification_key_invalid");
+  }
+
+  let valid = false;
+  try {
+    valid = verifySignature(
+      "sha256",
+      payloadBytes,
+      { key: publicKey, padding: constants.RSA_PKCS1_PADDING },
+      signatureBytes
+    );
+  } catch {
+    valid = false;
+  }
+  if (!valid) throw new TypeError("publisher_policy_signature_invalid");
+
+  return policy;
+}
+
+
+const PUBLISHER_POLICY_KEY_SDDL =
+  "O:BAG:SYD:P(A;;0xd01f01ff;;;SY)(A;;0xd01f01ff;;;BA)(A;;0x80120089;;;BU)";
+
+export function readPublisherPolicyPublicKey(installationId, {
+  spawnImpl = spawnSync
+} = {}) {
+  const keyName = publisherPolicyKeyName(installationId);
+  const expectedSddl = PUBLISHER_POLICY_KEY_SDDL;
+  const readerSource = String.raw`using System;
+using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+public static class OfficeKitCngPolicyAclReader
+{
+    [DllImport("ncrypt.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NCryptOpenStorageProvider(out IntPtr providerHandle, string providerName, int flags);
+    [DllImport("ncrypt.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NCryptOpenKey(IntPtr providerHandle, out IntPtr keyHandle, string keyName, int legacyKeySpec, int flags);
+    [DllImport("ncrypt.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int NCryptGetProperty(IntPtr objectHandle, string propertyName, byte[] output, int outputLength, out int resultLength, int flags);
+    [DllImport("ncrypt.dll", ExactSpelling = true)]
+    private static extern int NCryptFreeObject(IntPtr objectHandle);
+
+    public static string Read(string keyName)
+    {
+        IntPtr providerHandle = IntPtr.Zero;
+        IntPtr keyHandle = IntPtr.Zero;
+        try
+        {
+            int status = NCryptOpenStorageProvider(out providerHandle, "Microsoft Software Key Storage Provider", 0);
+            if (status != 0) throw new InvalidOperationException("ncrypt_provider_open:0x" + status.ToString("X8"));
+            status = NCryptOpenKey(providerHandle, out keyHandle, keyName, 0, 0x20 | 0x40);
+            if (status != 0) throw new InvalidOperationException("ncrypt_key_open:0x" + status.ToString("X8"));
+            byte[] buffer = new byte[4096];
+            int length;
+            status = NCryptGetProperty(keyHandle, "Security Descr", buffer, buffer.Length, out length, 0x1 | 0x2 | 0x4);
+            if (status != 0) throw new InvalidOperationException("ncrypt_acl_read:0x" + status.ToString("X8"));
+            if (length <= 0 || length > buffer.Length) throw new InvalidOperationException("ncrypt_acl_size_invalid");
+            byte[] descriptor = new byte[length];
+            Array.Copy(buffer, descriptor, length);
+            RawSecurityDescriptor raw = new RawSecurityDescriptor(descriptor, 0);
+            return raw.GetSddlForm(AccessControlSections.All);
+        }
+        finally
+        {
+            if (keyHandle != IntPtr.Zero) NCryptFreeObject(keyHandle);
+            if (providerHandle != IntPtr.Zero) NCryptFreeObject(providerHandle);
+        }
+    }
+}`;
+
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    `$keyName = '${keyName}'`,
+    `$readerSource = '${readerSource}'`,
+    "Add-Type -TypeDefinition $readerSource -Language CSharp",
+    "$provider = [System.Security.Cryptography.CngProvider]::MicrosoftSoftwareKeyStorageProvider",
+    "$key = [System.Security.Cryptography.CngKey]::Open($keyName, $provider, [System.Security.Cryptography.CngKeyOpenOptions]::MachineKey)",
+    "try {",
+    "  if ($key.KeyName -ne $keyName -or -not $key.IsMachineKey -or $key.KeySize -ne 3072 -or [int]$key.ExportPolicy -ne 0 -or [int]$key.KeyUsage -ne 2 -or $key.AlgorithmGroup.ToString() -ne 'RSA') { exit 3 }",
+    "  $sddl = [OfficeKitCngPolicyAclReader]::Read($keyName)",
+    `  if ($sddl -ine '${expectedSddl}') { exit 4 }`,
+    "  $rsa = [System.Security.Cryptography.RSACng]::new($key)",
+    "  $parameters = $rsa.ExportParameters($false)",
+    "  $result = [ordered]@{ keyName = $key.KeyName; keySize = $key.KeySize; machineScope = $key.IsMachineKey; algorithmGroup = $key.AlgorithmGroup.ToString(); exportPolicy = [int]$key.ExportPolicy; keyUsage = [int]$key.KeyUsage; securityDescriptorSddl = $sddl; modulus = [Convert]::ToBase64String($parameters.Modulus); exponent = [Convert]::ToBase64String($parameters.Exponent) }",
+    "  [Console]::Out.Write(($result | ConvertTo-Json -Compress -Depth 3))",
+    "} finally { if ($rsa) { $rsa.Dispose() }; if ($key) { $key.Dispose() } }"
+  ].join("; ");
+
+  const commandResult = spawnImpl("powershell.exe", [
+    "-NoLogo",
+    "-NoProfile",
+    "-NonInteractive",
+    "-ExecutionPolicy",
+    "AllSigned",
+    "-Command",
+    script
+  ], {
+    encoding: "utf8",
+    windowsHide: true,
+    shell: false,
+    timeout: 15_000,
+    maxBuffer: 1024 * 1024
+  });
+  if (commandResult.error || commandResult.status !== 0) {
+    const detail = String(commandResult.stderr ?? "")
+      .replace(/[\\r\\n\\t]+/g, " ")
+      .slice(0, 320);
+    throw new Error("publisher_policy_key_reader_failed:" + (detail || "powershell_exit_" + commandResult.status));
+  }
+  const output = String(commandResult.stdout ?? "").trim();
+
+  let record;
+  try {
+    record = JSON.parse(output);
+  } catch {
+    throw new Error("publisher_policy_key_response_invalid");
+  }
+  assertExactKeys(record, [
+    "keyName", "keySize", "machineScope", "algorithmGroup", "exportPolicy",
+    "keyUsage", "securityDescriptorSddl", "modulus", "exponent"
+  ], "publisher_policy_key_response_schema_invalid");
+  if (record.keyName !== keyName || record.keySize !== 3072 || record.machineScope !== true
+      || record.algorithmGroup !== "RSA" || record.exportPolicy !== 0 || record.keyUsage !== 2) {
+    throw new Error("publisher_policy_key_metadata_invalid");
+  }
+  if (typeof record.securityDescriptorSddl !== "string"
+      || record.securityDescriptorSddl.toLowerCase() !== expectedSddl.toLowerCase()) {
+    throw new Error("publisher_policy_key_acl_invalid");
+  }
+
+  const modulus = decodeCanonicalBase64(record.modulus, "publisher_policy_key_modulus_invalid", 512);
+  const exponent = decodeCanonicalBase64(record.exponent, "publisher_policy_key_exponent_invalid", 16);
+  if (modulus.length !== 384 || exponent.length !== 3
+      || exponent[0] !== 0x01 || exponent[1] !== 0x00 || exponent[2] !== 0x01) {
+    throw new Error("publisher_policy_key_public_parameters_invalid");
+  }
+
+  let publicKey;
+  try {
+    publicKey = createPublicKey({
+      key: {
+        kty: "RSA",
+        n: modulus.toString("base64url"),
+        e: exponent.toString("base64url")
+      },
+      format: "jwk"
+    });
+  } catch {
+    throw new Error("publisher_policy_key_public_key_invalid");
+  }
+  if (publicKey.asymmetricKeyType !== "rsa" || publicKey.asymmetricKeyDetails?.modulusLength !== 3072) {
+    throw new Error("publisher_policy_key_public_key_invalid");
+  }
+
+  return Object.freeze({
+    keyName,
+    keySize: 3072,
+    machineScope: true,
+    privateKeyExportable: false,
+    securityDescriptorSddl: record.securityDescriptorSddl,
+    publicKeySpki: publicKey.export({ type: "spki", format: "der" })
+  });
+}
+
+export function loadPublisherPolicy({
+  policyPath,
+  installationId,
+  edition,
+  spawnImpl = spawnSync
+} = {}) {
+  if (typeof policyPath !== "string" || !isAbsolute(policyPath)) {
+    throw new TypeError("publisher_policy_path_must_be_absolute");
+  }
+  const fileInfo = lstatSync(policyPath);
+  if (fileInfo.isSymbolicLink() || !fileInfo.isFile() || fileInfo.size < 1 || fileInfo.size > 131072) {
+    throw new Error("publisher_policy_file_invalid");
+  }
+  const envelope = readFileSync(policyPath);
+  const keyInfo = readPublisherPolicyPublicKey(installationId, { spawnImpl });
+  return verifyPublisherPolicyEnvelope({
+    envelope,
+    publicKeySpki: keyInfo.publicKeySpki,
+    expectedInstallationId: installationId,
+    expectedEdition: edition
+  });
+}
+
 
 function createUnsupportedMonotonicAnchorProvider() {
   return Object.freeze({
@@ -119,13 +525,16 @@ export function applyWindowsPrivateAcl(path, {
 
 export function verifyAuthenticodeHelper(helperPath, {
   spawnImpl = spawnSync,
-  expectedThumbprint = process.env.OFFICE_KIT_CNG_SIGNER_THUMBPRINT
+  expectedThumbprint
 } = {}) {
+  // Production startup intentionally has no environment fallback. Until the
+  // installer-authenticated publisher policy is implemented, the default
+  // host verifier fails closed because no trusted pin is supplied.
   if (typeof helperPath !== "string" || !isAbsolute(helperPath) || !existsSync(helperPath)) {
     throw new Error("windows_host_cng_helper_missing");
   }
   if (typeof expectedThumbprint !== "string" || !/^[A-Fa-f0-9]{40}$/.test(expectedThumbprint)) {
-    throw new Error("windows_host_cng_signer_thumbprint_required");
+    throw new Error("windows_host_publisher_policy_unavailable");
   }
   const escaped = helperPath.replace(/'/g, "''");
   const thumbprint = expectedThumbprint.toUpperCase();

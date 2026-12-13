@@ -56,6 +56,10 @@ internal static class Program
             "secret-decrypt-key" => SecretDecryptKey(installationId, RequiredString(request, "namespace"), Decode(RequiredString(request, "wrappedKey"))),
             "secret-check-export" => SecretCheckExport(installationId, RequiredString(request, "namespace")),
             "secret-delete-key" => SecretDeleteKey(installationId, RequiredString(request, "namespace")),
+            "publisher-policy-provision" => PublisherPolicyKey.Provision(installationId),
+            "publisher-policy-public-key" => PublisherPolicyKey.ReadPublicKey(installationId),
+            "publisher-policy-sign" => PublisherPolicyKey.Sign(installationId, Decode(RequiredString(request, "payload"))),
+            "publisher-policy-delete" => PublisherPolicyKey.Delete(installationId, RequiredString(request, "confirmInstallationId")),
             _ => throw new ArgumentException("unsupported_command")
         };
     }
@@ -401,7 +405,7 @@ internal static class Program
     private static object SecretPublicKey(string installationId, string secretNamespace)
     {
         using var key = OpenOrCreateSecretKey(installationId, secretNamespace);
-        if (!key.AlgorithmGroup.Equals(CngAlgorithmGroup.Rsa) || !IsPrivateKeyNonExportable(key))
+        if (!CngAlgorithmGroupPolicy.IsRsa(key.AlgorithmGroup, CngAlgorithmGroup.Rsa) || !IsPrivateKeyNonExportable(key))
             throw new InvalidOperationException("secret_key_export_policy_invalid");
 
         using var rsa = new RSACng(key);
@@ -423,7 +427,7 @@ internal static class Program
     {
         var keyName = SecretKeyName(installationId, secretNamespace);
         using var key = CngKey.Open(keyName, new CngProvider(ProviderName), CngKeyOpenOptions.None);
-        if (!key.AlgorithmGroup.Equals(CngAlgorithmGroup.Rsa) || !IsPrivateKeyNonExportable(key))
+        if (!CngAlgorithmGroupPolicy.IsRsa(key.AlgorithmGroup, CngAlgorithmGroup.Rsa) || !IsPrivateKeyNonExportable(key))
             throw new InvalidOperationException("secret_key_export_policy_invalid");
 
         using var rsa = new RSACng(key);
@@ -453,7 +457,7 @@ internal static class Program
         try
         {
             using var key = CngKey.Open(keyName, new CngProvider(ProviderName), CngKeyOpenOptions.None);
-            if (!key.AlgorithmGroup.Equals(CngAlgorithmGroup.Rsa))
+            if (!CngAlgorithmGroupPolicy.IsRsa(key.AlgorithmGroup, CngAlgorithmGroup.Rsa))
                 throw new InvalidOperationException("secret_key_algorithm_invalid");
             return new { ok = true, exists = true, exportable = !IsPrivateKeyNonExportable(key) };
         }
@@ -469,7 +473,7 @@ internal static class Program
         try
         {
             using var key = CngKey.Open(keyName, new CngProvider(ProviderName), CngKeyOpenOptions.None);
-            if (!key.AlgorithmGroup.Equals(CngAlgorithmGroup.Rsa) || !IsPrivateKeyNonExportable(key))
+            if (!CngAlgorithmGroupPolicy.IsRsa(key.AlgorithmGroup, CngAlgorithmGroup.Rsa) || !IsPrivateKeyNonExportable(key))
                 throw new InvalidOperationException("secret_key_policy_invalid");
             key.Delete();
             return new { ok = true, deleted = true };

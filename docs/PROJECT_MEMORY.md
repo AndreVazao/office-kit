@@ -1,6 +1,30 @@
 # Office Kit — memória persistente do projeto
 
-Última atualização: 2026-11-15
+Última atualização: 2026-11-23
+
+## Checkpoint global — 2026-11-23
+- Runtime/code baseline antes da PR documental #128: `68bb09ea21ff03d40c74bee49666ea34aa79fa6e`. A PR #128 foi squash-merged como `ea3d1d1bc56c1e2e218b8ea55c1b87b4a3517408` a partir do HEAD `55584dfee94a532a7a92724e3b0da99de80ea400`; CI #45200949378 e regressão visual #45200949448 passaram nesse HEAD exato. A PR alterou apenas os quatro documentos canónicos; o código/runtime não mudou desde o baseline `68bb09ea`.
+- PR #127 (Universal backend discovery contract) está fechada como merged. HEAD final da PR: `21d91276fc7d8e0c1bf39294ea5adb5712e7d929`. CI #45191831553 e regressão visual #45191831480 passaram nesse SHA exato. O commit de integração do contrato foi `68bb09ea`; a PR documental #128 avançou a main para `ea3d1d1b` sem alterar código/runtime.
+- A matriz CI passou em Linux e Windows com Node 22 e Node 26.13.1. Os jobs Windows executaram CNG, parser TPM e E2E dos bundles Universal, DGM-MAT e VST; os passos Windows foram corretamente ignorados nos jobs Linux.
+- O contrato de descoberta é genérico e puro: não executa rede, HTTP, autenticação, importação dinâmica, comandos ou ativação. Recusa URLs com credenciais/query/fragment, exige HTTPS remoto e permite HTTP apenas em loopback. Capacidades são claims não confiáveis; a descoberta não concede permissões.
+- A implementação atual é apenas o contrato/normalizador. Conectores reais de fontes, catálogo vivo, probes de leitura com consentimento e UX de seleção/ativação continuam pendentes.
+- PR #108 permanece aberta em Draft e isolada em `avatar-studio/`, HEAD `c2cbe300752c9d4949d5b5df395c1fdef03794bb`. CI #45166789646 e visual #45166789723 passaram nesse SHA. O harness de browser, inspeção visual dos GLB, stress de deformação e aceitação externa continuam pendentes; não promover a PR nem declarar o Avatar Studio pronto.
+- As PRs #118, #119, #120 e #122 integraram as fases 1, 2, 3 e 5a do cockpit VST. A Fase 4 continua bloqueada pela issue #121.
+- Lacuna VST ainda presente na main: `/health` está em `COCKPIT_ENDPOINTS`; o helper privado usado pelo adapter envia `X-Token` a todos os endpoints e um 401 marca `authenticationRejected`. PR #126 foi fechada sem merge; PR #125 também não foi integrada. A correção está agora rastreada na issue #129 e deve ser concluída antes de considerar o diagnóstico público correto.
+- VST permanece loopback-only em `http://127.0.0.1:8765`. Tailscale/remote continua desativado até cumprir a issue #124; não aceitar URLs remotos arbitrários nem enviar owner token por HTTP LAN.
+- PAPER controls continuam desativados. Não encaminhar start/pause/resume/stop através de `/assistant/message`; a issue #121 exige uma garantia PAPER-only atómica no backend.
+- Issues abertas de produção acompanhadas: #57, #58, #104, #109, #110, #121, #124, #129 (VST public health/auth boundary) e #130 (nullable CNG AlgorithmGroup warnings).
+
+## VST cockpit integration — 2026-11-22
+- Runtime/code baseline: `68bb09ea21ff03d40c74bee49666ea34aa79fa6e` (inclui o contrato Universal de descoberta da PR #127; a PR documental #128 não alterou código).
+- PR #118 integrated authenticated read-only cockpit endpoints and memory-only VST session token.
+- PR #119 integrated the restricted authenticated `POST /assistant/message` bridge, backend request IDs, permission distinction and unknown-outcome reconciliation.
+- PR #120 integrated real research queue task normalization and department evidence availability. Task progress is shown only if supplied by VST; agent inventory remains explicitly unavailable.
+- Issue #121 blocks PAPER controls: the current VST API does not guarantee an atomic PAPER-only boundary for all start/pause/resume/stop operations. Office Kit must not invoke these routes or route controls through assistant messages.
+- PR #122 merged as `ee3540c05ccf3f00478b8f2c67f9133c1a80ab42` from final HEAD `48114a47a113bd53b75aa2a2c061d0362db1a0f2`; CI #45064563249 and visual regression #45064563221 passed. VST host diagnostics use the OfficeHealthRecoveryEngine; recovery reconnects only the local adapter and requires a fresh synchronized observer snapshot. It must not restart VST, renew credentials, write to backend or retry after authentication rejection.
+- Public health/auth separation remains unimplemented on main: the current adapter sends the private session token to `/health` and treats its 401 as private authentication rejection. PR #126 was closed without merge; retain this as a security/diagnostic correction.
+- VST backend, DGM-MAT, Universal and Avatar Studio are not modified by the VST integration. LAN/Tailscale and live E2E remain pending.
+
 
 ## Produto e invariantes
 - Office Kit é genérico e backend-independent; não pode depender de Sovereign Trader, DGM-MAT, Vercel ou Tailscale no core.
@@ -409,7 +433,7 @@ Nunca declarar funcionalidade implementada, testada, publicada ou merged sem con
 - `DgmMatLocalSessionProvider` now applies one deadline to bootstrap keystore retrieval, loopback `POST /auth/session`, and response-body parsing; caller cancellation propagates. Bootstrap credentials are not retained and access tokens remain memory-only.
 - Added unit/fake tests for hanging providers, fetch/body deadlines, cancellation, secret-safe events, source mutation timestamps, reconnect identity and late-poll suppression. CI is pending on this branch.
 - Após a PR #72, o bootstrap DGM-MAT já tem armazenamento CNG dedicado e composição isolada no host Windows. Restam live contract tests contra DGM-MAT ativo, validação no PC físico e backup/recuperação do perfil CNG. Nunca reutilizar a chave privada de identidade do nó como credencial de backend.
-- VST adapter remains unimplemented. Universal must remain free of both personal adapters and credentials.
+- VST has a separate read-only adapter/host preview; live endpoint compatibility and production distribution remain pending. Universal must remain free of both personal adapters and credentials.
 
 ## Validação integrada — PR #61
 - Atualização: 2026-11-10. PR #61 `feat(health): supervise backend connection outages and recovery` foi integrada em `main`.
@@ -514,15 +538,25 @@ Nunca declarar funcionalidade implementada, testada, publicada ou merged sem con
 
 - A branch `feat/vst-readonly-adapter-2026-11-12` adds a VST-only adapter and Windows host composition. The generic `scene-engine/src/index.mjs` remains backend-neutral.
 - The only VST route is authenticated loopback `GET /observer/summary` on port 8765 with `X-Token`; redirects are rejected and remote connection is disabled. Capability is limited to `read_state`.
-- `createWindowsVstHost` uses the generic Windows CNG secret vault with the VST-only namespace `vst.local-api`. Provisioning/removal require `ownerConsent: true`; connection is manual and credential provisioning never auto-connects.
+- `createWindowsVstHost` keeps the VST control token only in memory for the active owner-approved session. `setSessionToken`/`clearSessionToken` require `ownerConsent: true`; disconnect, authentication rejection and close clear the reference. No CNG persistence is used.
 - The adapter accepts fields only from an observer envelope with `ok === true`; failed envelopes suppress state/count/health values and remain synchronizing. It never copies observer-supplied agent/task arrays; both remain empty. `REAL` is informational, not authorization: `executionAuthorized=false`, `allowRiskBearingActions=false`, and `runtimeReadiness=unverified`.
 - `updated_at_ms` is treated as last observer publication time, not proof of engine readiness. Missing, stale and future timestamps do not produce authoritative state.
 - Each connection has a fresh UUID and generation. A bounded deadline covers token retrieval, fetch and JSON parsing. Disconnect and a newer connection attempt abort the old provider/fetch signal; late generation events are discarded.
-- Unit/fake tests cover the adapter and fake-host composition; tarball tests inspect actual edition contents. They do not prove live VST compatibility, native CNG through this exact VST composition, or physical-PC installation.
+- Unit/fake tests cover the adapter, memory-only host composition and fixed cockpit route allowlist; tarball tests inspect actual edition contents. They do not prove live VST compatibility, signed Windows host startup, or physical-PC installation.
 - Universal excludes both personal adapter compositions; DGM-MAT excludes VST; VST includes only its own adapter/host files plus generic core and generic Windows vault. The VST package manifest marks the adapter `read-only-preview`, not production.
-- Implementation checkpoint HEAD `3aff126095e4af10d16ea65fccaeb58be983eb43` passed CI #43230962819 and visual regression #43230962934. Linux and Windows passed on Node 22 and Node 26.13.1; the VST CNG/SQLite integration test and portable Windows bundle E2E passed on both Windows runtimes. The VST integration uses the real CNG helper and SQLite vault through an injected host factory, with a fake observer response.
+- Historical checkpoint `3aff126095e4af10d16ea65fccaeb58be983eb43` validated the then-current CNG-persisted token design. That design is retired by the current cockpit integration: the control token is now memory-only and no longer uses the VST CNG namespace.
 - The documentation-only synchronization commits after that implementation checkpoint are being revalidated on the current PR HEAD before merge.
 - Remaining VST gates: live read-only E2E against an actual VST instance, full signed Windows host lifecycle, trusted-publisher acceptance, and physical-PC provisioning/reconnect/disconnect/restart. Do not enable trading/write routes.
+
+## VST cockpit integration — 2026-11-22
+
+- PR #118 merged by squash as `c71a17728f0b2b35ac0fee5c96cc86575ce459cb`. Its exact PR HEAD `57249326152a1c75454ba80f3ac683424d4501e0` passed Linux/Windows Node 22/26 and Chromium visual regression. Post-merge workflow runs were not surfaced by the available GitHub query.
+- The VST-only adapter reads twelve fixed cockpit GET endpoints plus authenticated `GET /observer/summary`; it includes learning-memory health/runtime and the bounded evidence-ledger audit summary. The unpaginated full evidence ledger is deliberately excluded.
+- The VST control token is memory-only for one owner-approved session. No CNG, SQLite, config, URL, log or renderer persistence. Disconnect, 401 and close clear the reference; 403 scope denial preserves the token.
+- Phase 2 is under review in PR #119 on branch `feat/vst-assistant-message-bridge-2026-11-22`: fixed `POST /assistant/message`, no arbitrary routes/methods, no automatic retries, request IDs preserved, timeout/5xx after send mapped to UNKNOWN.
+- The assistant gateway is verified at VST `main` `ac88989caeff86198339de38e241b3e52560e791`. Research requires `submit_research`; read access requires `read_private_state`; exact PAPER start/pause/resume/stop phrases are blocked locally until Phase 4. 401 authentication rejection and 403 authorization denial are separate.
+- VST currently has no independent `analysis` or `central_memory` conversational department. Analysis requests are explicitly tagged and routed to the existing Research queue (not a separate Analysis worker); Central Memory remains read-only and reports `NOT_CONNECTED` for conversation.
+- No VST backend files, DGM-MAT implementation or Avatar Studio files were modified. Live VST E2E, Windows Authenticode policy, physical-PC validation, LAN/Tailscale and Android remain pending.
 
 ## Node runtime validation — PR #77 merged (2026-11-12)
 
@@ -676,3 +710,58 @@ The host also serializes owner-consented incident MAC-key rotation with the same
 ### 2026-11-17 — Edition-specific Windows CLI entrypoints
 
 The current packaging gap is tracked by issue #104. The next implementation slice adds isolated DGM-MAT and VST CLI entrypoints to their respective source packages, preserving the existing Universal data root. Both start disconnected and expose an explicit JSON-lines control loop for health, credential-presence status, connect, read-only snapshot, disconnect and shutdown. Credential values are rejected from arguments/control messages and never emitted. The source packages remain distinct; no edition-specific Windows portable bundles or commercial installers are delivered by this slice.
+
+
+## 2026-11-17 — Windows edition CLI and portable bundle work
+
+- PR #106 integrated separate DGM-MAT and VST Windows CLI entrypoints. Final PR HEAD `14c9e8d9e3863042fa1eba51db7133433df359ba` passed CI #44102217430 and visual #44102217301 on the same SHA; merge commit `43f59f4f200041877c2cee6bbb7eb96096ce9fb8` passed push CI #44102956139 and visual #44102956070.
+- The CLI entrypoints start disconnected, accept only explicit health/credential-status/connect/snapshot/disconnect/shutdown commands, reject credentials in argv/control messages, and retain separate DGM-MAT/VST data roots. The adapters remain read-only.
+- Branch `feat/windows-edition-portable-bundles-2026-11-17` adds DGM-MAT/VST portable bundle construction from `getEditionFileAllowlist()`, exact artifact-content checks, a temporary CI-only trusted publisher for CNG helper smoke tests, launcher startup checks and JSON-lines command-loop tests.
+- The branch is pending CI/visual validation. Its output is a portable runtime bundle, not a commercial installer. No live backend or physical-PC installation is claimed.
+- Issue #104 remains open for MSI/MSIX, lifecycle, publisher signing, native Linux/macOS/Android hosts, artifact distribution and per-edition installation/uninstallation validation.
+
+
+## 2026-11-21 — Current Office Kit checkpoint
+
+- Main HEAD: `e4800a76747f84b35e0f14fa4babf071c2d30de2`.
+- PR #107 was squash-merged as `b27136a974d25bb1f3572a5bdb8700f359ac2627` from final PR HEAD `75fd8d027d69d49fc11c0b20f7e1d58d5eece0e4`. It adds portable Windows bundles for Universal, DGM-MAT and VST. CI [44911614409](https://github.com/AndreVazao/office-kit/actions/runs/44911614409) and visual regression [44911614342](https://github.com/AndreVazao/office-kit/actions/runs/44911614342) passed on the same final PR HEAD.
+- Portable bundles are not MSI/MSIX installers or commercial signed releases. No live backend or physical-PC installation is claimed.
+- Issue #110 remains open: the bounded Get-AuthenticodeSignature baseline still uses a process-environment SHA-1 thumbprint. Installer-authenticated publisher policy, SHA-256 SPKI pinning, exact signature/signer binding and explicit install/update/offline-startup revocation behavior remain production gates.
+- PR #111 added a third real child-process crash boundary inside SQLite incident finalization. It was squash-merged as `b8cff02dd9f74886df6c39895213cc03e31a4bbf` from final PR HEAD `362ac780cb7f9c31b7111ac6b7384a2179357abb`. CI [44912644014](https://github.com/AndreVazao/office-kit/actions/runs/44912644014) and visual [44912644019](https://github.com/AndreVazao/office-kit/actions/runs/44912644019) passed on that exact PR HEAD; the new test was observed passing in all four CI matrix jobs. Post-merge CI [44913217716](https://github.com/AndreVazao/office-kit/actions/runs/44913217716) and visual [44913217681](https://github.com/AndreVazao/office-kit/actions/runs/44913217681) passed on main.
+- Evidence boundary: SQLite/WAL and child-process termination are real in CI; the monotonic anchor is a file-backed test fake. This does not prove TPM, hardware rollback resistance, power-loss durability or physical-PC behavior.
+- PR #108 is a separate Avatar Studio draft under `avatar-studio/`; this Office Kit runtime pass did not modify it.
+- Open production gates: #110 Authenticode; #104 installers/native hosts; #109 licensing/activation; #58 TPM and physical recovery; #57 live DGM-MAT session validation.
+
+
+## 2026-11-21 — lifecycle store installation identity binding
+
+PR #113 was squash-merged as `e4800a76747f84b35e0f14fa4babf071c2d30de2` from final PR HEAD `6c2295d569ed8b64170dcd3dcb641987b0399445`. On the exact PR HEAD, CI [44914347607](https://github.com/AndreVazao/office-kit/actions/runs/44914347607) passed Linux and Windows on Node 22 and Node 26.13.1; the two new partition-binding regressions were observed passing in all four job logs. Visual regression [44914336936](https://github.com/AndreVazao/office-kit/actions/runs/44914336936) passed on that same HEAD. Post-merge main CI [44914574477](https://github.com/AndreVazao/office-kit/actions/runs/44914574477) passed all four jobs and visual regression [44914574487](https://github.com/AndreVazao/office-kit/actions/runs/44914574487) passed on the merge commit.
+
+The store now rejects a record whose `installationId` differs from its SQLite partition on both save and load. This prevents a mismatched persisted JSON record from making the lifecycle controller pass another installation ID to the injected driver. The new store regression uses a real `node:sqlite` connection with an in-memory test database. The separate host-composition test persists through the host's real SQLite file across close/reopen, but its OS/package driver remains injected/fake. This is a partition-consistency fix, not authenticated-record tamper protection, an MSI/MSIX installer, a native Windows service driver or physical-PC validation.
+
+
+## 2026-11-21 — SQLite license-seat concurrency evidence
+
+- PR #115 adds a real multi-process activation race test using two independent Node.js processes and one local SQLite/WAL database.
+- A parent connection holds `BEGIN IMMEDIATE` until both processes reach the registry transaction boundary. With a test entitlement limited to one installation, exactly one process activates and the other receives `installation_limit_reached`; a fresh connection confirms one active installation.
+- Final tested PR HEAD: `0b4bbcf12716ef856f1c66e89ebdd9a07de5f590`. CI [44916584036](https://github.com/AndreVazao/office-kit/actions/runs/44916584036) passed all Linux/Windows Node 22/26.13.1 jobs; visual regression [44916584062](https://github.com/AndreVazao/office-kit/actions/runs/44916584062) passed on the same SHA.
+- The verifier is a deterministic test fake. This proves same-host multi-process seat serialization only; it does not prove production signature trust, cross-PC/offline enforcement, power-loss durability, or physical-machine behavior.
+- Remaining licensing gates: host integration, trusted release keyring and rotation, durable platform identity, backup/recovery, activation UX, and security review.
+
+## 2026-11-22 — Authenticode environment pin removed from production path
+
+The follow-up branch `fix/windows-publisher-env-pin-fail-closed-2026-11-22` removes the implicit process-environment thumbprint from `verifyAuthenticodeHelper` and removes the environment-variable prerequisite from the DGM-MAT/VST portable launcher. The default production host has no authenticated publisher-policy provider yet, so it fails closed with `windows_host_publisher_policy_unavailable` before opening SQLite. The explicit thumbprint argument remains only for isolated verifier tests; separate test runners may still use the environment variable for their injected signature-integrity verifier. This is not an Authenticode production solution: installer-provisioned SHA-256 SPKI policy, exact signature binding, revocation policy and native Windows positive/negative tests remain open under issue #110. Do not distribute the Windows host until those gates pass.
+
+
+## 2026-11-23 — Main checkpoint after PRs #131, #132 and #133
+
+Main HEAD: `d97522e5f3797ee232e5fde74185805eb5a13aea`.
+
+- PR #131 — documentation synchronization — was squash-merged as `c9367bbd7ef9a9b7e677d299ddf5cfa080e76a15`. Its CI and visual checks passed on final PR HEAD `ffdb15824298c10822d36fa6d068d6e1671bc723`; no independent post-merge run was reported for that documentation merge.
+- PR #132 — VST public health/private authentication boundary — was squash-merged as `2dcfcb6d892ebdcf454855d736a3dc086df31869` from final PR HEAD `793c11fbd5ad8cf7992aff855ae40b62ab20a869`. CI run [45207975655](https://github.com/AndreVazao/office-kit/actions/runs/45207975655) passed Linux/Windows Node 22/26.13.1 and visual regression [45207975761](https://github.com/AndreVazao/office-kit/actions/runs/45207975761) passed on that exact HEAD. Issue #129 closed automatically.
+- PR #133 — nullable Windows CNG `AlgorithmGroup` handling — was squash-merged as `d97522e5f3797ee232e5fde74185805eb5a13aea` from final PR HEAD `33a749b3542d5c28d96adb3fadba09b3b6480a9b`. CI run [45211264089](https://github.com/AndreVazao/office-kit/actions/runs/45211264089) passed all four Linux/Windows Node 22/26.13.1 jobs, including CNG host publish, protocol tests, real Windows CNG persistence/isolation, DGM-MAT secret vault, VST memory-only token lifecycle, incident journal, node identity and Universal/DGM-MAT/VST portable bundle E2E. Visual regression [45211264197](https://github.com/AndreVazao/office-kit/actions/runs/45211264197) passed on that exact HEAD. Issue #130 closed automatically.
+- CNG nullability fix extracts a fail-closed group comparison helper. Null and non-RSA groups are rejected. Existing exportability, RSA key-size, namespace and installation-scoping checks remain unchanged. No nullable suppression was added. Both Windows build logs contain no CS8602 warnings.
+- The GitHub main branch was compared with merge commit `d97522e5f3797ee232e5fde74185805eb5a13aea` and found identical. Pre-merge validation is confirmed on each exact PR HEAD; no post-merge workflow run was returned for #132/#133 at the time of this checkpoint.
+- No VST or DGM-MAT backend repository was changed. Avatar Studio (#108) was not modified. No PAPER controls or remote VST transport were enabled. No physical-PC or live backend E2E is claimed.
+
+Open production/security gates include #110 Authenticode publisher policy and revocation; #104 native installers and lifecycle; #109 production licensing/activation; #58 real TPM/anti-rollback and physical recovery; #57 live DGM-MAT; #121 backend-enforced PAPER controls; and #124 private VST remote transport.

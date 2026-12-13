@@ -14,24 +14,22 @@ O pacote `packages/windows-host` acrescenta uma composição local Windows-only 
 
 O host não inicia rede, descoberta, telemetria, federation, backend adapter, enrollment ou comandos remotos. O CLI só cria/roda/revoga identidade quando o utilizador pede explicitamente.
 
-## Uso de desenvolvimento
+## Verificação do publisher — bloqueio fail-closed
 
-Requer Windows, Node.js 22.5+ com `node:sqlite`, helper CNG publicado e assinado por um certificado confiável no computador. O publisher é fixado por `OFFICE_KIT_CNG_SIGNER_THUMBPRINT` (thumbprint SHA-1 de 40 caracteres):
+O host já não lê `OFFICE_KIT_CNG_SIGNER_THUMBPRINT` nem qualquer outra variável de ambiente para escolher o publisher. A função de verificação só aceita um pin explicitamente fornecido por uma política autenticada; a composição de produção ainda não dispõe desse provider. Por isso, o arranque normal falha antes de abrir a base de dados com `windows_host_publisher_policy_unavailable`.
+
+O parâmetro explícito de thumbprint permanece apenas para testes isolados do comando PowerShell. Não é uma configuração de produção, não deve ser passado pelo CLI e não autoriza distribuição. O launcher dos bundles não exige nem consulta variáveis de publisher. Até existir provisionamento autenticado pelo instalador, o host Windows permanece intencionalmente indisponível para arranque de produção.
 
 ```powershell
-$env:OFFICE_KIT_CNG_HOST_PATH = "C:\Program Files\Office Kit\OfficeKit.CngHost.exe"
-$env:OFFICE_KIT_CNG_SIGNER_THUMBPRINT = "<40-character trusted publisher certificate thumbprint>"
+$env:OFFICE_KIT_CNG_HOST_PATH = "C:\\Program Files\\Office Kit\\OfficeKit.CngHost.exe"
 node packages/windows-host/src/cli.mjs health
-node packages/windows-host/src/cli.mjs create-identity --organization-id=andre-vazao --node-id=office-pc-01
-node packages/windows-host/src/cli.mjs rotate-identity
-node packages/windows-host/src/cli.mjs revoke-identity
 ```
 
-A criação de identidade é sempre explícita. `health` num primeiro arranque apresenta `identityStatus: empty`; não cria automaticamente uma identidade.
+O comando acima deve falhar fechado nesta fase, porque a política autenticada ainda não foi implementada. Não definir um thumbprint no ambiente para contornar o bloqueio.
 
 ## Limites e validação
 
-- A integração de assinatura é real: o CLI usa `Get-AuthenticodeSignature` e rejeita qualquer helper cujo estado não seja `Valid` ou cujo thumbprint não corresponda ao publisher configurado.
+- A verificação de produção usa o caminho PowerShell `Get-AuthenticodeSignature`, limitado a 15 segundos, mas a política autenticada do publisher ainda não está implementada. O pin por variável de ambiente foi removido da composição de produção; sem um pin fornecido por uma política autenticada, o host falha fechado antes de abrir a base de dados. O parâmetro explícito de thumbprint existe apenas para testes isolados. Continuam pendentes pin SHA-256 SPKI, política provisionada pelo instalador, associação explícita à assinatura selecionada e regras de revogação distintas para instalação/atualização e arranque offline. Ver issue #110.
 - Os testes automatizados injetam o verificador de assinatura e as operações ACL; validam a composição, isolamento do processo, persistência do installation ID, health e rejeição de helper não confiável. Isto não valida as ACLs ou a cadeia de certificados de uma instalação física.
 - O helper CNG atualmente publicado no CI não é assinado por um certificado de distribuição. Portanto, o CLI de produção não arranca com esse artefacto até existir assinatura e trust chain válidas.
 - Ainda não existe instalador MSI/MSIX, assinatura de release, serviço Windows, UI, atualização/rollback, backup/restore ou teste num PC físico.
@@ -57,7 +55,7 @@ O host inicia uma promessa `ready` que reconcilia a identidade persistida antes 
 Estados de reconciliação que não sejam `empty`, `active` ou `revoked` são considerados incompletos: health reporta `degraded`, a identidade persistida não é exposta e create/rotate/revoke ficam bloqueados. Um erro de reconciliação também bloqueia as operações.
 
 ## Portable Windows bundle
-Os scripts `tools/windows/build-host-bundle.ps1` e `tools/windows/test-host-bundle.ps1` criam e exercitam uma distribuição portátil com `node.exe`, os módulos de runtime e o helper CNG. O teste CI gera um certificado Code Signing efémero, confia nele apenas no perfil do runner, assina o helper e executa health/create/reopen/rotate/revoke em processos Node separados. O certificado efémero é removido no fim.
+Os scripts `tools/windows/build-host-bundle.ps1` e `tools/windows/test-host-bundle.ps1` criam e exercitam uma distribuição portátil com `node.exe`, os módulos de runtime e o helper CNG. O teste CI cria um certificado Code Signing efémero e assina o helper, mas deixa a cadeia desse certificado sem confiança. O launcher de produção tem de rejeitá-lo. Um runner de teste separado, explicitamente injetado, aceita apenas a assinatura criptograficamente íntegra com o thumbprint efémero exato e executa o host/CLI, SQLite e CNG em processos separados. Não são modificadas as stores Root ou TrustedPublisher. Este teste prova integridade da assinatura e o ciclo de runtime com um verificador de teste; não prova aceitação positiva pelo verificador de produção nem uma cadeia comercial.
 
 Isto valida o empacotamento e o fluxo local com um trust publisher de teste. Não produz um certificado de release confiável nos PCs dos utilizadores, não cria MSI/MSIX nem serviço Windows e não substitui assinatura comercial, upgrade/uninstall ou validação física. O bundle não deve ser distribuído como release.
 
@@ -114,13 +112,18 @@ O SqliteOfficeIncidentStore verifica SHA-256 + HMAC-SHA-256 antes de operações
 Limites: chave associada ao perfil Windows atual; backup apenas do SQLite não é suficiente. Sem âncora externa monotónica, rollback/truncagem para um prefixo antigo válido não é detetado. Rotação de chave e recuperação entre perfis ainda não estão implementadas. CI Windows com helper CNG real passou, mas não substitui teste no PC físico.
 
 
-## VST Windows host composition — preview isolado (2026-11-12)
+## VST Windows host composition — authenticated cockpit bridge
 
-A edição VST expõe `createWindowsVstHost` apenas pelo entrypoint `./windows-host/vst`. O host usa o `WindowsCngSecretVault` genérico no namespace `vst.local-api`, separado de `dgmat.bootstrap` e da identidade do nó. Provisionar/remover o token exige consentimento explícito do proprietário; provisionar não liga o adapter automaticamente.
+A edição VST expõe `createWindowsVstHost` apenas pelo entrypoint `./windows-host/vst`. O token de controlo é fornecido pelo proprietário para a sessão ativa e mantido apenas em memória. Não é guardado no CNG, SQLite, ficheiros de configuração ou armazenamento visual. Disconnect, rejeição de autenticação e close limpam a referência; o proprietário volta a introduzir o token na próxima sessão.
 
-A ligação é manual e read-only: somente `GET http://127.0.0.1:8765/observer/summary` com `X-Token`, sem redirects ou endpoints remotos. O envelope só é aceite quando `ok === true`. O adapter não expõe comandos, não infere atividade de agentes/tarefas e mantém o estado operacional `unverified`. O modo REAL não concede autorização de execução.
+O snapshot usa `GET http://127.0.0.1:8765/observer/summary` e a allowlist GET fixa documentada em `docs/integrations/VST_COCKPIT_ADAPTER.md`. A conversa usa apenas `POST /assistant/message`, com `message` e `department`; não existe método ou rota arbitrários. O token segue apenas no header `X-Token`. Redirects e endpoints remotos continuam bloqueados.
 
-O CI #43230962819 passou em Node 22 e Node 26.13.1 no HEAD de implementação `3aff126095e4af10d16ea65fccaeb58be983eb43`. O teste VST usa o helper CNG nativo e SQLite real através da composição VST, com host factory injetada e resposta HTTP simulada; valida o percurso do segredo/CNG, não o host Windows completo nem uma instância VST ativa. A regressão visual #43230962934 também passou. O commit subsequente de sincronização documental está a ser revalidado no seu próprio HEAD da PR antes do merge. A validação live e no PC físico continua pendente.
+O host distingue autenticação inválida (401, token limpo), autorização insuficiente (403, token preservado) e falha de conectividade. Uma operação POST que termina em timeout/erro de rede/5xx após o envio é apresentada como resultado desconhecido e nunca é repetida automaticamente. Os comandos PAPER exatos de iniciar/pausar/retomar/parar e mensagens com atribuições comuns de credenciais são bloqueados antes do POST. O backend continua a ser a autoridade; a resposta REAL recusada pelo VST é preservada.
+
+Os departamentos conversacionais são limitados aos handlers que existem no VST. `analysis` e `central_memory` continuam como painéis read-only sem handler conversacional próprio. Não são adicionados controlos PAPER, resposta de intervenções humanas, LAN/Tailscale ou ciclo de vida do backend.
+
+Os testes de integração usam respostas HTTP simuladas e verificam token efémero, allowlist, assistant POST, request IDs, bloqueios locais e separação 401/403. Compatibilidade live, Authenticode positivo e validação no PC físico continuam pendentes.
+
 
 
 The portable Universal Windows bundle now includes the generic monotonic anchor contract, coordinator and incident writer modules required by the Windows host composition. These modules are backend-neutral; DGM-MAT/VST adapter modules remain excluded from the Universal bundle. The bundle allowlist test must stay in sync with the copy list.
@@ -140,3 +143,23 @@ The launcher starts disconnected. `health` does not connect. `serve` accepts new
 Credential values are not accepted in command-line arguments or control messages, and are never printed. Provisioning/removal remains available only through the edition host API with explicit owner consent; a future onboarding UI must collect secrets through a protected input path. The CLI opens no network listener and does not perform backend discovery or auto-connect.
 
 This increment adds source-package entrypoints and deterministic command-loop tests. It does **not** yet add DGM-MAT/VST portable Windows bundles, MSI/MSIX installers, service registration, live backend proof or physical-PC installation validation. The existing portable bundle builder remains Universal-only until its own edition-specific allowlist and smoke-test work is completed.
+
+
+## 2026-11-21 — Portable edition bundles merged; publisher trust remains open
+
+PR #107 was squash-merged as `b27136a974d25bb1f3572a5bdb8700f359ac2627` from final PR HEAD `75fd8d027d69d49fc11c0b20f7e1d58d5eece0e4`. CI [44911614409](https://github.com/AndreVazao/office-kit/actions/runs/44911614409) passed Linux/Windows Node 22/26.13.1, including the Universal, DGM-MAT and VST portable bundle E2E tests; visual regression [44911614342](https://github.com/AndreVazao/office-kit/actions/runs/44911614342) passed on that exact PR HEAD.
+
+The bundles are portable runtime distributions, not MSI/MSIX installers. They do not prove commercial publisher trust, install/upgrade/rollback/uninstall, live backend integration or physical-PC installation. Issue #110 remains open. The current bounded `Get-AuthenticodeSignature` baseline requires Status `Valid` and a SHA-1 thumbprint supplied through the process environment, with a 15-second child-process timeout. It is a reviewed compatibility baseline, not installer-authenticated production publisher policy.
+
+## 2026-11-21 — SQLite finalization process-crash boundary
+
+PR #111 was squash-merged as `b8cff02dd9f74886df6c39895213cc03e31a4bbf` from final PR HEAD `362ac780cb7f9c31b7111ac6b7384a2179357abb`. CI [44912644014](https://github.com/AndreVazao/office-kit/actions/runs/44912644014) and visual regression [44912644019](https://github.com/AndreVazao/office-kit/actions/runs/44912644019) passed on that exact PR HEAD. Post-merge CI [44913217716](https://github.com/AndreVazao/office-kit/actions/runs/44913217716) and visual [44913217681](https://github.com/AndreVazao/office-kit/actions/runs/44913217681) passed on main.
+
+The test uses a real SQLite/WAL file, `synchronous=FULL`, immediate transactions and a real child process terminated after domain rows are applied but before checkpoint update and prepare deletion. Reopen/recovery confirms atomic rollback and exactly-once finalization. Its monotonic anchor is explicitly a file-backed test fake; this does not prove TPM, hardware rollback resistance, power-loss durability or physical-PC behavior.
+
+
+## 2026-11-21 — lifecycle SQLite partition identity check
+
+PR #113 was squash-merged as `e4800a76747f84b35e0f14fa4babf071c2d30de2` from final PR HEAD `6c2295d569ed8b64170dcd3dcb641987b0399445`. On the exact PR HEAD, CI [44914347607](https://github.com/AndreVazao/office-kit/actions/runs/44914347607) passed Linux and Windows on Node 22 and Node 26.13.1; the two new partition-binding regressions were observed passing in all four job logs. Visual regression [44914336936](https://github.com/AndreVazao/office-kit/actions/runs/44914336936) passed on that same HEAD. Post-merge main CI [44914574477](https://github.com/AndreVazao/office-kit/actions/runs/44914574477) passed all four jobs and visual regression [44914574487](https://github.com/AndreVazao/office-kit/actions/runs/44914574487) passed on the merge commit.
+
+The store now rejects a record whose `installationId` differs from its SQLite partition on both save and load. This prevents a mismatched persisted JSON record from making the lifecycle controller pass another installation ID to the injected driver. The new store regression uses a real `node:sqlite` connection with an in-memory test database. The separate host-composition test persists through the host's real SQLite file across close/reopen, but its OS/package driver remains injected/fake. This is a partition-consistency fix, not authenticated-record tamper protection, an MSI/MSIX installer, a native Windows service driver or physical-PC validation.
