@@ -242,6 +242,28 @@ try {
         throw "prototype_msix_activation_process_id_invalid"
     }
 
+    $nodeChild = $probe.packagedNodeChild
+    if ($null -eq $nodeChild) {
+        throw "prototype_msix_packaged_node_child_probe_missing"
+    }
+    if ($nodeChild.packageIdentityStatus -ne "packaged") {
+        throw "prototype_msix_node_child_missing_package_identity"
+    }
+    if ($nodeChild.packageFullName -cne $installed.PackageFullName) {
+        throw "prototype_msix_node_child_package_full_name_mismatch"
+    }
+    $expectedNodeImage = [System.IO.Path]::GetFullPath((Join-Path $installed.InstallLocation "node.exe"))
+    $actualNodeImage = [System.IO.Path]::GetFullPath([string]$nodeChild.processImagePath)
+    if (-not [string]::Equals($actualNodeImage, $expectedNodeImage, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "prototype_msix_node_child_image_path_mismatch"
+    }
+    if ($nodeChild.imagePathMatchesExpectedRuntime -ne $true) {
+        throw "prototype_msix_node_child_image_not_verified"
+    }
+    if ([int]$nodeChild.processId -le 0 -or [int]$nodeChild.exitCode -ne 0) {
+        throw "prototype_msix_node_child_process_result_invalid"
+    }
+
     $expectedSystemDirectory = [System.IO.Path]::GetFullPath((Join-Path $env:SystemRoot "System32"))
     $actualSystemDirectory = [System.IO.Path]::GetFullPath([string]$probe.systemDirectory)
     if (-not [string]::Equals($actualSystemDirectory, $expectedSystemDirectory, [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -278,6 +300,7 @@ try {
         packageIntegrityEnforcementDeclared = "on"
         processTrustLabelAceVerified = $true
         packageExecutableWriteAccessDenied = $true
+        packagedNodeChildIdentityVerified = $true
         runtimeTamperBlockingVerified = $false
         productionPublisherTrustVerified = $false
     } | ConvertTo-Json -Depth 3
