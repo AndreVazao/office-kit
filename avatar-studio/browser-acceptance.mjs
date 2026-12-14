@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
@@ -66,6 +66,61 @@ try {
   await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "networkidle", timeout: 90000 });
   await page.waitForFunction(() => document.querySelector("#viewport canvas")?.width > 0, null, { timeout: 60000 });
   await page.waitForTimeout(2500);
+
+  // Save/load round-trip: the project file must restore supported controls without carrying private photo data.
+  await page.locator("#height").evaluate((input) => {
+    input.value = "1.07";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.locator("#face-width").evaluate((input) => {
+    input.value = "1.14";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.selectOption("#outfit", "casual");
+  const projectDownloadPromise = page.waitForEvent("download");
+  await page.locator("#save-project").click();
+  const projectDownload = await projectDownloadPromise;
+  const projectPath = join(outputDir, "avatar-project-roundtrip.avatar.json");
+  await projectDownload.saveAs(projectPath);
+  const projectJson = JSON.parse(await readFile(projectPath, "utf8"));
+  if (projectJson.format !== "office-kit-avatar-project" || projectJson.schemaVersion !== 1 ||
+      projectJson.config.height !== 1.07 || projectJson.config.faceWidth !== 1.14 ||
+      projectJson.config.outfit !== "casual" || Object.keys(projectJson.config).some((key) => /photo|landmark|image|credential|token/i.test(key))) {
+    throw new Error("Saved Avatar Studio project did not match the versioned privacy-safe schema.");
+  }
+  await page.locator("#height").evaluate((input) => {
+    input.value = "0.9";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await page.selectOption("#outfit", "suit");
+  await page.locator("#project-file").setInputFiles(projectPath);
+  await page.waitForFunction(() => document.querySelector("#project-status")?.textContent.startsWith("Projeto carregado:"));
+  const restoredProject = await page.evaluate(() => ({
+    height: Number(document.querySelector("#height").value),
+    faceWidth: Number(document.querySelector("#face-width").value),
+    outfit: document.querySelector("#outfit").value
+  }));
+  if (restoredProject.height !== 1.07 || restoredProject.faceWidth !== 1.14 || restoredProject.outfit !== "casual") {
+    throw new Error("Avatar Studio did not restore the saved project controls: " + JSON.stringify(restoredProject));
+  }
+  const invalidProjectPath = join(outputDir, "invalid-avatar-project.json");
+  await writeFile(invalidProjectPath, JSON.stringify({ format: "unexpected", schemaVersion: 99, config: {} }));
+  await page.locator("#project-file").setInputFiles(invalidProjectPath);
+  await page.waitForFunction(() => document.querySelector("#project-status")?.dataset.state === "error");
+  const afterRejectedImport = await page.evaluate(() => ({
+    height: Number(document.querySelector("#height").value),
+    outfit: document.querySelector("#outfit").value
+  }));
+  if (afterRejectedImport.height !== 1.07 || afterRejectedImport.outfit !== "casual") {
+    throw new Error("Invalid project import changed the live avatar configuration.");
+  }
+  await page.selectOption("#preset", "andre");
+  await page.waitForTimeout(900);
+
+  await page.locator("#project-status").evaluate((element) => { element.dataset.state = "ready"; });
 
   for (const [view, filename] of [
     ["view-front", "andre-front.png"],
