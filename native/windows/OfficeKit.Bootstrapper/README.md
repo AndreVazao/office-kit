@@ -9,7 +9,7 @@ This project is an isolated, probe-only first slice for the trusted-bootstrap in
 - Queries the package install path through GetCurrentPackagePath and the running image path through GetModuleFileNameW.
 - For a packaged process, requires the expected prototype package name and verifies that the actual process image is inside the OS-reported package install directory.
 - Emits one JSON record for CI and local inspection, including the package path, process image path and containment result.
-- When activated with package identity, writes a uniquely named diagnostic marker to that package's LocalState directory. The marker lets the CI integration prove that Windows Shell activated the packaged executable rather than a directly invoked unpackaged copy.
+- When activated with package identity, starts the package's exact `node.exe` through `CreateProcessW`, then queries the returned process handle for the child's image path and package full name. It requires the Node child to carry the same package identity before writing a uniquely named diagnostic marker to LocalState.
 - Does not read SystemRoot, WINDIR, PATH, the current directory or command-line values as a source of system-directory authority.
 
 Run the unpackaged probe on Windows:
@@ -25,6 +25,7 @@ The Windows CI additionally:
 3. Imports the public certificate into the runner's Local Machine Trusted People store.
 4. Signs the MSIX, installs it with Add-AppxPackage, and activates it through the Windows Shell AppsFolder identity.
 5. Verifies the package full name/family name, OS-derived System32 path, OS-reported package install path and actual process image path.
+6. The activated bootstrapper starts an inert five-second Node timer using the absolute package-local `node.exe` path; it queries package identity and image path through the live process handle returned by `CreateProcessW`, then waits for a successful exit.
 6. Requires the running image to be the installed `OfficeKit.Bootstrapper.exe` inside that package directory.
 7. Verifies that the installed manifest still declares Package Integrity Enforcement.
 8. Uninstalls the package and removes the temporary certificate from the runner trust store.
@@ -36,15 +37,21 @@ The signing key and trust entry are generated per CI job and are not repository 
 This remains a diagnostic MSIX activation experiment, not a production installer or launcher.
 
 - The package uses a development-only self-signed publisher.
-- The bootstrapper does not launch Node or the Office Kit host.
+- The bootstrapper launches Node only for an inert timer/process-identity probe; it does not launch the Office Kit host.
 - The integration proves signed package installation and Windows Shell activation on the CI runner, not commercial publisher trust.
 - The manifest declares Package Integrity Enforcement, but runtime tamper blocking has not been exercised.
-- It does not authenticate a parent/child relationship or IPC handoff to a host process.
+- The Node-child experiment proves the package identity reported for the process created by the bootstrapper; it does not authenticate an IPC channel, prove an unforgeable creator relationship to a separately launched host, or pass authority-bearing state.
 - It does not provision the installation CNG publisher-policy key or signed policy file.
 - It does not implement upgrade, rollback, repair, retained-data policy or complete uninstall recovery.
 - It does not replace physical-PC acceptance on the supported Windows versions.
 
 A passing CI activation test is not evidence that the final Universal, DGM-MAT or VST installers are production-ready. Do not wire this probe into production launch paths.
+
+## Packaged Node child identity probe — 2026-12-14
+
+The packaged bootstrap probe now starts the exact `node.exe` inside the OS-reported package directory with `CreateProcessW`. It retains the `PROCESS_INFORMATION.hProcess` handle and queries `QueryFullProcessImageNameW` plus `GetPackageFullName` against that same live handle. The probe requires the returned image to equal the package-local Node path, the child package full name to equal the bootstrapper's package full name, and the child to exit successfully. The child executes only a fixed five-second timer; no Office Kit host, backend, credential or adapter is started.
+
+This is a new Windows CI experiment, not yet validated until both Windows matrix jobs pass on the exact new HEAD. A pass would demonstrate that this Windows MSIX activation path gives the launched Node process the expected package identity. It would not prove parent authentication to Node, authenticated IPC, PICE runtime tamper blocking, commercial publisher trust, anti-replay, installer lifecycle or physical-PC acceptance.
 
 
 ## Exact-head evidence refresh — 2026-11-29

@@ -1038,3 +1038,10 @@ No launcher, IPC transport, production resolver or Node startup path changed. Th
 - Repository governance issue #142 remains open; no branch protection or ruleset settings were changed.
 - **Scope:** this checkpoint records PR #139 only. No Avatar Studio/#108, VST backend, DGM-MAT backend, main branch or external infrastructure was modified.
 - CI success is not commercial publisher trust, TPM rollback protection, production installer acceptance or physical-device certification. Keep PR #139 Draft and fail-closed.
+
+
+## 2026-12-14 — Windows packaged Node child identity probe
+
+PR #139 branch `feat/authenticode-wintrust-primary-mainline-2026-11-23` gained an isolated MSIX activation experiment. After Windows Shell activates the package bootstrapper, the native probe starts only the package-local `node.exe` with `CreateProcessW`. It retains the returned process handle and queries the child image path (`QueryFullProcessImageNameW`) and package full name (`GetPackageFullName`) through that handle. The test requires the child image to be the exact package-local Node runtime, the package full name to match the activated bootstrapper, and the fixed inert timer process to exit successfully. It does not trust or reopen a PID supplied by the child. The probe does not start the Office Kit host or any backend.
+
+This is a narrow package-identity inheritance experiment, not creator authentication or authenticated IPC. It does not close #140, establish PICE runtime tamper blocking, commercial publisher trust, anti-replay, installer lifecycle or physical-PC acceptance. The exact-head Windows CI and visual workflows are pending. Keep PR #139 Draft and unmerged. Do not modify Avatar Studio/PR #108, VST/DGM-MAT backends, `main`, or repository administration from this workstream.
