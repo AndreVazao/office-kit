@@ -25,10 +25,10 @@ The Windows CI additionally:
 3. Imports the public certificate into the runner's Local Machine Trusted People store.
 4. Signs the MSIX, installs it with Add-AppxPackage, and activates it through the Windows Shell AppsFolder identity.
 5. Verifies the package full name/family name, OS-derived System32 path, OS-reported package install path and actual process image path.
-6. The activated bootstrapper starts an inert five-second Node timer using the absolute package-local `node.exe` path; it queries package identity and image path through the live process handle returned by `CreateProcessW`, then waits for a successful exit.
 6. Requires the running image to be the installed `OfficeKit.Bootstrapper.exe` inside that package directory.
-7. Verifies that the installed manifest still declares Package Integrity Enforcement.
-8. Uninstalls the package and removes the temporary certificate from the runner trust store.
+7. The activated bootstrapper starts an inert five-second Node timer using the absolute package-local `node.exe` path; it queries package identity and image path through the live process handle returned by `CreateProcessW`, then waits for a successful exit.
+8. Verifies that the installed manifest still declares Package Integrity Enforcement.
+9. Uninstalls the package and removes the temporary certificate from the runner trust store.
 
 The signing key and trust entry are generated per CI job and are not repository secrets or production publisher credentials. The activation script uses Windows PowerShell 5.1 because the Appx deployment cmdlets are Windows PowerShell components. Local execution requires an elevated disposable Windows environment because the test temporarily writes to the Local Machine Trusted People store; cleanup is enforced in the script's finally block.
 
@@ -51,7 +51,7 @@ A passing CI activation test is not evidence that the final Universal, DGM-MAT o
 
 The packaged bootstrap probe now starts the exact `node.exe` inside the OS-reported package directory with `CreateProcessW`. It retains the `PROCESS_INFORMATION.hProcess` handle and queries `QueryFullProcessImageNameW` plus `GetPackageFullName` against that same live handle. The probe requires the returned image to equal the package-local Node path, the child package full name to equal the bootstrapper's package full name, and the child to exit successfully. The child executes only a fixed five-second timer; no Office Kit host, backend, credential or adapter is started.
 
-This is a new Windows CI experiment, not yet validated until both Windows matrix jobs pass on the exact new HEAD. A pass would demonstrate that this Windows MSIX activation path gives the launched Node process the expected package identity. It would not prove parent authentication to Node, authenticated IPC, PICE runtime tamper blocking, commercial publisher trust, anti-replay, installer lifecycle or physical-PC acceptance.
+Validated on code/test HEAD `279e25ffd491b149290caea2c642148b3b89db8b`: CI [#49288921905](https://github.com/AndreVazao/office-kit/actions/runs/49288921905) passed all four Ubuntu/Windows Node 22/26.13.1 jobs, and visual regression [#49288922001](https://github.com/AndreVazao/office-kit/actions/runs/49288922001) passed. Both Windows jobs passed the MSIX Shell activation and packaged Node child identity assertions. This demonstrates package identity inheritance for this specific CI launch path. It does not prove parent authentication to Node, authenticated IPC, PICE runtime tamper blocking, commercial publisher trust, anti-replay, installer lifecycle or physical-PC acceptance. A subsequent documentation-only commit still requires its own exact-head workflow check.
 
 
 ## Exact-head evidence refresh — 2026-11-29
@@ -74,12 +74,12 @@ A CI or visual result is attributable to a revision only when the workflow's `he
 
 ## Authenticated host handoff
 
-The proposed host handoff contract is documented in [HANDOFF_PROTOCOL.md](./HANDOFF_PROTOCOL.md). It is a design checkpoint only: the current executable remains a diagnostic probe and does not launch Node. A private inherited pipe is not considered authenticated by itself; the receiver must independently verify the creating process and package identity. No named-pipe/PID-only or same-user-ACL-only shortcut is accepted. Implementation remains blocked until the OS parent/child identity proof and adversarial tests are demonstrated.
+The proposed host handoff contract is documented in [HANDOFF_PROTOCOL.md](./HANDOFF_PROTOCOL.md). The current executable remains a diagnostic probe and now launches Node only for an inert package-identity test; it does not launch the Office Kit host. A private inherited pipe is not considered authenticated by itself; the receiver must independently verify the creating process and package identity. No named-pipe/PID-only or same-user-ACL-only shortcut is accepted. Production handoff remains blocked until the OS peer-authentication proof and adversarial tests are demonstrated.
 
 
 ## Process identity API research
 
-See [PROCESS_IDENTITY_API_RESEARCH.md](./PROCESS_IDENTITY_API_RESEARCH.md) for a documented-API inventory covering process image/package queries, process-handle lifetime, and explicit inherited-handle allowlisting. These APIs are primitives, not a complete creator-authentication proof. Parent-process attributes, PID claims and inherited pipes remain insufficient by themselves. No launcher or IPC implementation is approved; the probe still does not launch Node.
+See [PROCESS_IDENTITY_API_RESEARCH.md](./PROCESS_IDENTITY_API_RESEARCH.md) for a documented-API inventory covering process image/package queries, process-handle lifetime, and explicit inherited-handle allowlisting. These APIs are primitives, not a complete creator-authentication proof. Parent-process attributes, PID claims and inherited pipes remain insufficient by themselves. The probe launches a package-local Node timer child and verifies its package identity through the process handle returned by `CreateProcessW`; no production launcher or authenticated host IPC is approved.
 
 
 ## Exact-head validation — 2026-12-02
