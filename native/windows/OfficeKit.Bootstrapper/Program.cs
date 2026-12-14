@@ -190,7 +190,7 @@ internal static class Program
             Cb = (uint)Marshal.SizeOf<StartupInfo>()
         };
         var commandLine = new StringBuilder(
-            $"\\\"{nodePath}\\\" -e \\\"setTimeout(() => process.exit(0), 5000)\\\""
+            $"\"{nodePath}\" -e \"setTimeout(() => process.exit(0), 5000)\""
         );
 
         if (!CreateProcessW(
