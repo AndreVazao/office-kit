@@ -836,6 +836,137 @@ function applyPreset() {
 
 $("preset").addEventListener("change", applyPreset);
 
+const projectConfigFields = [
+  "preset", "outfit", "height", "build", "head", "shoulders", "skin",
+  "hair", "beardColor", "beard", "faceWidth", "jawWidth", "noseSize",
+  "eyeSpacing", "hairLength", "hairStyle"
+];
+const projectNumericFields = {
+  height: "height", build: "build", head: "head", shoulders: "shoulders",
+  faceWidth: "face-width", jawWidth: "jaw-width", noseSize: "nose-size",
+  eyeSpacing: "eye-spacing", hairLength: "hair-length"
+};
+const projectSelectFields = {
+  preset: "preset", outfit: "outfit", hair: "hair", beard: "beard", hairStyle: "hair-style"
+};
+const projectStatus = $("project-status");
+const setProjectStatus = (message, isError = false) => {
+  projectStatus.textContent = message;
+  projectStatus.dataset.state = isError ? "error" : "ready";
+};
+const readProjectConfig = () => ({
+  preset: $("preset").value,
+  outfit: $("outfit").value,
+  height: Number($("height").value),
+  build: Number($("build").value),
+  head: Number($("head").value),
+  shoulders: Number($("shoulders").value),
+  skin: $("skin").value,
+  hair: $("hair").value,
+  beardColor: $("beard-color").value,
+  beard: $("beard").value,
+  faceWidth: Number($("face-width").value),
+  jawWidth: Number($("jaw-width").value),
+  noseSize: Number($("nose-size").value),
+  eyeSpacing: Number($("eye-spacing").value),
+  hairLength: Number($("hair-length").value),
+  hairStyle: $("hair-style").value
+});
+const downloadProject = () => {
+  const project = {
+    format: "office-kit-avatar-project",
+    schemaVersion: 1,
+    createdAt: new Date().toISOString(),
+    config: readProjectConfig()
+  };
+  const blob = new Blob([JSON.stringify(project, null, 2) + "\n"], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "avatar-studio-" + project.config.preset + ".avatar.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  setProjectStatus("Projeto guardado localmente");
+};
+const validateProject = (project) => {
+  if (!project || typeof project !== "object" || Array.isArray(project) ||
+      project.format !== "office-kit-avatar-project" || project.schemaVersion !== 1 ||
+      !project.config || typeof project.config !== "object" || Array.isArray(project.config)) {
+    throw new Error("Formato ou versão do projeto não reconhecidos.");
+  }
+  const config = project.config;
+  const expected = [...projectConfigFields].sort();
+  const actual = Object.keys(config).sort();
+  if (actual.length !== expected.length || actual.some((key, index) => key !== expected[index])) {
+    throw new Error("O projeto contém campos em falta ou não suportados.");
+  }
+  for (const [field, controlId] of Object.entries(projectSelectFields)) {
+    const control = $(controlId);
+    if (![...control.options].some((option) => option.value === config[field])) {
+      throw new Error("Valor não suportado no campo " + field + ".");
+    }
+  }
+  for (const [field, controlId] of Object.entries(projectNumericFields)) {
+    const value = config[field];
+    const control = $(controlId);
+    if (typeof value !== "number" || !Number.isFinite(value) ||
+        value < Number(control.min) || value > Number(control.max)) {
+      throw new Error("Valor fora dos limites no campo " + field + ".");
+    }
+  }
+  if (typeof config.skin !== "string" || !/^#[0-9a-f]{6}$/i.test(config.skin) ||
+      typeof config.beardColor !== "string" || !/^#[0-9a-f]{6}$/i.test(config.beardColor)) {
+    throw new Error("As cores do projeto são inválidas.");
+  }
+  return config;
+};
+const applyProjectConfig = (config) => {
+  $("preset").value = config.preset;
+  applyPreset();
+  $("outfit").value = config.outfit;
+  $("height").value = String(config.height);
+  $("build").value = String(config.build);
+  $("head").value = String(config.head);
+  $("shoulders").value = String(config.shoulders);
+  $("skin").value = config.skin;
+  if (![...$("skin").options].some((option) => option.value.toLowerCase() === config.skin.toLowerCase())) {
+    $("skin").add(new Option("Tom personalizado", config.skin));
+  }
+  $("skin").value = config.skin;
+  $("hair").value = config.hair;
+  $("beard-color").value = config.beardColor;
+  $("beard").value = config.beard;
+  $("face-width").value = String(config.faceWidth);
+  $("jaw-width").value = String(config.jawWidth);
+  $("nose-size").value = String(config.noseSize);
+  $("eye-spacing").value = String(config.eyeSpacing);
+  $("hair-length").value = String(config.hairLength);
+  $("hair-style").value = config.hairStyle;
+  renderCharacter();
+};
+$("save-project").addEventListener("click", downloadProject);
+$("load-project").addEventListener("click", () => $("project-file").click());
+$("project-file").addEventListener("change", async (event) => {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) return;
+  if (file.size > 256 * 1024) {
+    setProjectStatus("Ficheiro demasiado grande (máximo 256 KB)", true);
+    return;
+  }
+  try {
+    const parsed = JSON.parse(await file.text());
+    const config = validateProject(parsed);
+    applyProjectConfig(config);
+    setProjectStatus("Projeto carregado: " + file.name);
+  } catch (error) {
+    setProjectStatus(error instanceof Error ? error.message : "Não foi possível abrir o projeto.", true);
+  }
+});
+
+
 const cameraViews = {
   front: { position: [0, 2.1, 6.4], target: [0, 1.05, 0] },
   threeQuarter: { position: [3.4, 2.45, 6.2], target: [0, 1.05, 0] },
