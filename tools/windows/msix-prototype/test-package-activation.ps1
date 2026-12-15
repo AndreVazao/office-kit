@@ -119,13 +119,12 @@ try {
             throw ("prototype_msix_universal_host_payload_empty:" + $payloadFile.Key)
         }
     }
-    $identityLab = Join-Path $PWD "native/windows/OfficeKit.ProcessIdentityLab/bin/Release/net8.0-windows/OfficeKit.ProcessIdentityLab.dll"
-    if (-not (Test-Path -LiteralPath $identityLab -PathType Leaf)) {
-        throw "process_identity_lab_missing_for_direct_package_launch_test"
+    $identityLabExe = Join-Path $PWD "native/windows/OfficeKit.ProcessIdentityLab/bin/Release/net8.0-windows/OfficeKit.ProcessIdentityLab.exe"
+    if (-not (Test-Path -LiteralPath $identityLabExe -PathType Leaf)) {
+        throw "process_identity_lab_exe_missing_for_direct_package_launch_test"
     }
     $nodePathForDirectTest = [string]$hostPayload["node"]
-    $directLaunchArguments = @($identityLab, "--direct-package-node-launch", $nodePathForDirectTest, [string]$packageFamilyName)
-    $directLaunchOutput = & dotnet @directLaunchArguments 2>&1
+    $directLaunchOutput = & $identityLabExe "--direct-package-node-launch" $nodePathForDirectTest ([string]$packageFamilyName) 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "direct_unpacked_package_node_launch_test_failed: $($directLaunchOutput | Out-String)"
     }
