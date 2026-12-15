@@ -123,7 +123,9 @@ try {
     if (-not (Test-Path -LiteralPath $identityLab -PathType Leaf)) {
         throw "process_identity_lab_missing_for_direct_package_launch_test"
     }
-    $directLaunchOutput = & dotnet $identityLab --direct-package-node-launch $hostPayload.node $packageFamilyName
+    $nodePathForDirectTest = [string]$hostPayload["node"]
+    $directLaunchArguments = @($identityLab, "--direct-package-node-launch", $nodePathForDirectTest, [string]$packageFamilyName)
+    $directLaunchOutput = & dotnet @directLaunchArguments 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "direct_unpacked_package_node_launch_test_failed: $($directLaunchOutput | Out-String)"
     }
