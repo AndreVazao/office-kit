@@ -76,3 +76,7 @@ This is a first procedural blockout, not a photogrammetric reconstruction or pro
 ## Isolation contract
 
 Do not add imports from Office Kit runtime packages and do not change root package scripts, dependencies, CI workflows, adapters, transport, persistence, or scene-engine files as part of Avatar Studio work. Future integration must happen through a separately reviewed adapter boundary after this module is independently validated.
+
+## Local project files
+
+The editor can save the current character configuration to a versioned `.avatar.json` file and reopen it later on another device. The file contains only the selected preset and editable morphology, appearance, clothing and colour values. It does **not** contain the reference photograph, facial landmark coordinates, credentials, or any remote identifiers. Files are read and written locally in the browser; imports are limited to 256 KB and validated against the supported schema, control ranges, enumerated options and colour format before the live avatar is changed. Schema version 1 is identified by `format: office-kit-avatar-project`.

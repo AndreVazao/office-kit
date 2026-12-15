@@ -70,12 +70,12 @@ jobs:
       - name: Exercise real Windows CNG persistence and isolation
         if: runner.os == 'Windows'
         env:
-          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\\artifacts\\windows-cng\\OfficeKit.CngHost.exe
         run: node --test packages/scene-engine/test/windows-cng-p256-keystore.integration.test.mjs
       - name: Exercise Windows CNG DGM bootstrap secret vault
         if: runner.os == 'Windows'
         env:
-          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\\artifacts\\windows-cng\\OfficeKit.CngHost.exe
         run: node --test packages/windows-host/test/secret-vault.integration.test.mjs
       - name: Exercise VST memory-only session token lifecycle
         if: runner.os == 'Windows'
@@ -83,7 +83,7 @@ jobs:
       - name: Exercise CNG-protected incident journal across host restarts
         if: runner.os == 'Windows'
         env:
-          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\\artifacts\\windows-cng\\OfficeKit.CngHost.exe
         run: node --test packages/windows-host/test/incident-journal-cng.integration.test.mjs
       - name: Exercise persistent Windows node identity runtime
         if: runner.os == 'Windows'
@@ -94,7 +94,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\\artifacts\\windows-cng\\OfficeKit.CngHost.exe
         run: ./tools/windows/build-host-bundle.ps1 -OutputDirectory artifacts/windows-host-bundle
       - name: Exercise portable Windows host bundle end to end
         if: runner.os == 'Windows'
@@ -104,7 +104,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\\artifacts\\windows-cng\\OfficeKit.CngHost.exe
         run: ./tools/windows/build-edition-host-bundle.ps1 -Edition DGM-MAT -OutputDirectory artifacts/windows-host-bundle-dgmat
       - name: Test DGM-MAT portable Windows bundle
         if: runner.os == 'Windows'
@@ -115,10 +115,36 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\artifacts\windows-cng\OfficeKit.CngHost.exe
+          OFFICE_KIT_CNG_HOST_PATH: ${{ github.workspace }}\\artifacts\\windows-cng\\OfficeKit.CngHost.exe
         run: ./tools/windows/build-edition-host-bundle.ps1 -Edition VST -OutputDirectory artifacts/windows-host-bundle-vst
       - name: Test VST portable Windows bundle
         if: runner.os == 'Windows'
         timeout-minutes: 5
         shell: pwsh
         run: ./tools/windows/test-edition-host-bundle.ps1 -Edition VST -BundleDirectory artifacts/windows-host-bundle-vst
+
+  avatar-studio-browser-acceptance:
+    name: Avatar Studio browser acceptance (save/open + GLB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.13.1"
+      - name: Install isolated Playwright runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Execute full Avatar Studio browser acceptance
+        env:
+          AVATAR_ARTIFACT_DIR: artifacts/avatar-studio
+        run: node avatar-studio/browser-acceptance.mjs
+      - name: Upload Avatar Studio acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: avatar-studio-browser-acceptance
+          path: artifacts/avatar-studio/
+          if-no-files-found: warn
+          retention-days: 14

@@ -116,3 +116,21 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: #5689ee; }
 
 .identity-apply { width: 100%; margin-top: 8px; padding: 9px 10px; border: 1px solid #547bb6; border-radius: 7px; background: #244b83; color: #f0f5ff; font-size: 10px; font-weight: 700; }
 .identity-apply:disabled { opacity: .42; cursor: not-allowed; }
+
+/* Browser-local project file controls */
+.top-actions { flex-wrap: wrap; }
+.top-actions #save-project, .top-actions #load-project {
+  padding: 9px 11px;
+  border: 1px solid #40516c;
+  background: #17243a;
+  color: #d3e1f5;
+  font-size: 10px;
+}
+.project-status { flex-basis: 100%; color: #91a4c2; font-size: 9px; text-align: right; }
+.project-status[data-state="error"] { color: #ffb1a8; }
+@media (max-width: 680px) {
+  .top-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .top-actions > * { min-width: 0; }
+  .top-actions .status, .top-actions .export-quality, .top-actions .project-status { grid-column: 1 / -1; }
+  .top-actions .glb-player-link { justify-content: center; }
+}
