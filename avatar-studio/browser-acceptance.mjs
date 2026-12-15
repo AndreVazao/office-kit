@@ -187,11 +187,35 @@ try {
   for (const clipName of ["Idle", "Walk", "Sit", "Talk", "Work"]) {
     await externalPage.locator("#clip").selectOption({ label: clipName });
     await externalPage.locator("#play").click();
-    await externalPage.waitForTimeout(650);
-    const progress = await externalPage.locator("#timeline").inputValue();
-    if (!(Number(progress) > 0)) {
-      throw new Error("External GLB player did not advance the timeline for clip " + clipName + ".");
+    await externalPage.waitForFunction(
+      () => document.querySelector("#play")?.textContent === "Pausar",
+      null,
+      { timeout: 3000, polling: 100 }
+    );
+    try {
+      await externalPage.waitForFunction(
+        () => {
+          const timeline = document.querySelector("#timeline");
+          return timeline && !timeline.disabled && Number(timeline.value) > 0.001;
+        },
+        null,
+        { timeout: 5000, polling: 100 }
+      );
+    } catch {
+      const diagnostics = await externalPage.evaluate(() => ({
+        clip: document.querySelector("#clip")?.value ?? null,
+        timelineValue: document.querySelector("#timeline")?.value ?? null,
+        timelineDisabled: document.querySelector("#timeline")?.disabled ?? null,
+        clipTime: document.querySelector("#clip-time")?.innerText ?? null,
+        playText: document.querySelector("#play")?.textContent ?? null,
+        status: document.querySelector("#status")?.innerText ?? null
+      }));
+      throw new Error(
+        "External GLB player did not advance the timeline for clip " +
+        clipName + ": " + JSON.stringify(diagnostics)
+      );
     }
+    const progress = await externalPage.locator("#timeline").inputValue();
     await externalPage.locator("#play").click();
     playbackChecks.push({ clip: clipName, timelineAdvanced: true, progress: Number(progress) });
   }
