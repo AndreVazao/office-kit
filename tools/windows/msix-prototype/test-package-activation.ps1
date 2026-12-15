@@ -168,6 +168,7 @@ try {
         throw "direct_unpacked_package_node_launch_test_failed: $($directLaunchOutput | Out-String)"
     }
     $directLaunch = ($directLaunchOutput | Out-String) | ConvertFrom-Json
+    Write-Output ("direct_package_launch_probe=" + ($directLaunch | ConvertTo-Json -Compress))
     if ($directLaunch.passed -ne $true) {
         throw "direct_unpacked_package_node_launch_assertion_failed"
     }
