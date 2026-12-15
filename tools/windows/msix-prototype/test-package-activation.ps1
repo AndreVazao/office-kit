@@ -119,6 +119,22 @@ try {
             throw ("prototype_msix_universal_host_payload_empty:" + $payloadFile.Key)
         }
     }
+    $identityLab = Join-Path $PWD "native/windows/OfficeKit.ProcessIdentityLab/bin/Release/net8.0-windows/OfficeKit.ProcessIdentityLab.dll"
+    if (-not (Test-Path -LiteralPath $identityLab -PathType Leaf)) {
+        throw "process_identity_lab_missing_for_direct_package_launch_test"
+    }
+    $directLaunchOutput = & dotnet $identityLab --direct-package-node-launch $hostPayload.node $packageFamilyName unused
+    if ($LASTEXITCODE -ne 0) {
+        throw "direct_unpacked_package_node_launch_test_failed: $($directLaunchOutput | Out-String)"
+    }
+    $directLaunch = ($directLaunchOutput | Out-String) | ConvertFrom-Json
+    if ($directLaunch.passed -ne $true) {
+        throw "direct_unpacked_package_node_launch_assertion_failed"
+    }
+    if ($directLaunch.directLaunchAllowed -eq $true -and $directLaunch.packageIdentityStatus -ne "not_packaged") {
+        throw "direct_node_launch_unexpectedly_inherited_package_identity"
+    }
+
     $hostManifest = Get-Content -LiteralPath $hostPayload.manifest -Raw | ConvertFrom-Json
     if ($hostManifest.edition -ne "Universal" -or $hostManifest.entrypoint -ne "packages/windows-host/src/cli.mjs") {
         throw "prototype_msix_universal_host_manifest_invalid"
