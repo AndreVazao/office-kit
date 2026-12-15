@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 
 internal static class Program
@@ -44,7 +45,10 @@ internal static class Program
             if (args.Length == 1 && args[0] == "--handle-substitution-test")
                 return RunHandleSubstitutionTest();
 
-            Console.Error.WriteLine("usage: OfficeKit.ProcessIdentityLab --parent-spoof-test | --handle-identity-test | --handle-substitution-test");
+            if (args.Length == 4 && args[0] == "--direct-package-node-launch")
+                return RunDirectPackageNodeLaunch(args[1], args[2], args[3]);
+
+            Console.Error.WriteLine("usage: OfficeKit.ProcessIdentityLab --parent-spoof-test | --handle-identity-test | --handle-substitution-test | --direct-package-node-launch <node-path> <package-family> <unused>");
             return 64;
         }
         catch (Exception error)
@@ -198,6 +202,117 @@ internal static class Program
         {
             try { if (!decoy.HasExited) decoy.Kill(entireProcessTree: true); } catch { }
         }
+    }
+
+    private static int RunDirectPackageNodeLaunch(string nodePath, string expectedPackageFamily, string unused)
+    {
+        _ = unused;
+        if (!Path.IsPathFullyQualified(nodePath) || !File.Exists(nodePath))
+            throw new InvalidOperationException("direct_launch_node_path_invalid");
+        if (string.IsNullOrWhiteSpace(expectedPackageFamily) || Path.GetFileName(expectedPackageFamily) != expectedPackageFamily)
+            throw new InvalidOperationException("direct_launch_package_family_invalid");
+
+        var startup = new StartupInfo { Cb = Marshal.SizeOf<StartupInfo>() };
+        var commandLine = new StringBuilder($"\\\"{nodePath}\\\" -e \\\"setTimeout(() => process.exit(0), 1200)\\\"");
+        if (!CreateProcessDirectW(nodePath, commandLine, IntPtr.Zero, IntPtr.Zero, false,
+                CreateNoWindow, IntPtr.Zero, Path.GetDirectoryName(nodePath), ref startup, out var processInfo))
+        {
+            var error = Marshal.GetLastWin32Error();
+            if (error == 5)
+            {
+                Console.WriteLine(JsonSerializer.Serialize(new
+                {
+                    test = "direct_unpackaged_launch_of_msix_node",
+                    passed = true,
+                    directLaunchAllowed = false,
+                    win32Error = error,
+                    packageIdentityStatus = "not_started",
+                    expectedPackageFamily,
+                    conclusion = "PASS: an un-packaged same-user process could not directly create the protected package Node executable."
+                }));
+                return 0;
+            }
+            throw new InvalidOperationException($"direct_package_node_create_process_failed:{error}");
+        }
+
+        CloseHandle(processInfo.Thread);
+        using var child = new SafeKernelHandle(processInfo.Process);
+        var imagePath = QueryProcessImagePath(child);
+        var packageFamily = QueryPackageFamilyName(child);
+        var packageFullName = QueryPackageFullName(child);
+        var wait = WaitForSingleObject(child, 15000);
+        if (wait == WaitTimeout)
+        {
+            _ = TerminateProcess(child.DangerousGetHandle(), 1);
+            var terminated = WaitForSingleObject(child, 5000);
+            if (terminated != WaitObject0)
+                throw new InvalidOperationException($"direct_package_node_child_termination_unconfirmed:{terminated}");
+            throw new InvalidOperationException("direct_package_node_child_timeout");
+        }
+        if (wait != WaitObject0)
+            throw new InvalidOperationException($"direct_package_node_child_wait_failed:{Marshal.GetLastWin32Error()}");
+        if (!GetExitCodeProcess(child, out var exitCode) || exitCode != 0)
+            throw new InvalidOperationException($"direct_package_node_child_exit_failed:{exitCode}:{Marshal.GetLastWin32Error()}");
+
+        var expectedImage = Path.GetFullPath(nodePath);
+        var imageMatches = string.Equals(Path.GetFullPath(imagePath), expectedImage, StringComparison.OrdinalIgnoreCase);
+        var samePackageIdentity = string.Equals(packageFamily, expectedPackageFamily, StringComparison.Ordinal);
+        var passed = imageMatches && packageFamily is null && packageFullName is null;
+        Console.WriteLine(JsonSerializer.Serialize(new
+        {
+            test = "direct_unpackaged_launch_of_msix_node",
+            passed,
+            directLaunchAllowed = true,
+            processId = processInfo.ProcessId,
+            imagePath,
+            imageMatchesExpectedPackageNode = imageMatches,
+            packageIdentityStatus = packageFamily is null ? "not_packaged" : "packaged",
+            packageFamilyName = packageFamily,
+            packageFullName,
+            expectedPackageFamily,
+            samePackageIdentity,
+            conclusion = passed
+                ? "PASS: direct launch from an un-packaged process does not acquire the installed package identity."
+                : "FAIL: direct launch either changed the executable image or acquired package identity; package identity alone cannot authenticate the intended bootstrap path."
+        }));
+        return passed ? 0 : 1;
+    }
+
+    private static string QueryProcessImagePath(SafeKernelHandle process)
+    {
+        uint capacity = 32768;
+        var buffer = new StringBuilder(checked((int)capacity));
+        if (!QueryFullProcessImageNameW(process, 0, buffer, ref capacity))
+            throw new InvalidOperationException($"direct_package_node_image_query_failed:{Marshal.GetLastWin32Error()}");
+        return buffer.ToString();
+    }
+
+    private static string? QueryPackageFamilyName(SafeKernelHandle process)
+    {
+        uint length = 0;
+        var status = GetPackageFamilyName(process, ref length, null);
+        if (status == 15700) return null;
+        if (status != 122 || length == 0)
+            throw new InvalidOperationException($"direct_package_node_family_query_failed:{status}");
+        var buffer = new StringBuilder(checked((int)length));
+        status = GetPackageFamilyName(process, ref length, buffer);
+        if (status != 0)
+            throw new InvalidOperationException($"direct_package_node_family_read_failed:{status}");
+        return buffer.ToString();
+    }
+
+    private static string? QueryPackageFullName(SafeKernelHandle process)
+    {
+        uint length = 0;
+        var status = GetPackageFullName(process, ref length, null);
+        if (status == 15700) return null;
+        if (status != 122 || length == 0)
+            throw new InvalidOperationException($"direct_package_node_full_name_query_failed:{status}");
+        var buffer = new StringBuilder(checked((int)length));
+        status = GetPackageFullName(process, ref length, buffer);
+        if (status != 0)
+            throw new InvalidOperationException($"direct_package_node_full_name_read_failed:{status}");
+        return buffer.ToString();
     }
 
     private static Process StartProcess(string executable, string? entryAssembly, bool isDotnetHost, string argument)
@@ -387,6 +502,24 @@ internal static class Program
         IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, uint creationFlags,
         IntPtr environment, string? currentDirectory, ref StartupInfoEx startupInfo,
         out ProcessInformation processInformation);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateProcessW")]
+    private static extern bool CreateProcessDirectW(string applicationName, StringBuilder commandLine,
+        IntPtr processAttributes, IntPtr threadAttributes, bool inheritHandles, uint creationFlags,
+        IntPtr environment, string? currentDirectory, ref StartupInfo startupInfo,
+        out ProcessInformation processInformation);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetPackageFamilyName(SafeKernelHandle process, ref uint packageFamilyNameLength,
+        StringBuilder? packageFamilyName);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int GetPackageFullName(SafeKernelHandle process, ref uint packageFullNameLength,
+        StringBuilder? packageFullName);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool QueryFullProcessImageNameW(SafeKernelHandle process, uint flags,
+        StringBuilder imageName, ref uint size);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool TerminateProcess(IntPtr process, uint exitCode);
