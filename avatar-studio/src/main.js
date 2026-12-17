@@ -815,11 +815,7 @@ function renderCharacter() {
     return `<div class="quality-profile ${profile.fits ? "fits" : "exceeds"}"><span>${profile.label}</span><strong>${status}</strong><small>${Math.round(ratio * 100)}% do limite mais restritivo · ${details}</small></div>`;
   }).join("");
   avatarRig.setMode($("pose-mode")?.value || "idle");
-  avatarRig.setExpression({
-    jawOpen: Number($("expression-jaw").value),
-    blink: Number($("expression-blink").value),
-    browRaise: Number($("expression-brow").value)
-  });
+  applyFacialExpression();
   avatarRig.setVisible(Boolean($("show-rig")?.checked));
 
   const preset = presets[config.preset];
