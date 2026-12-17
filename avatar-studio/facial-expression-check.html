@@ -46,7 +46,9 @@
       }
 
       rig.setMode("talk");
-      if (!near(rig.bones.Jaw.rotation.x, 0.30) ||
+      // At t=0 the procedural Talk jaw contributes 0.08 rad; the 0.5
+      // manual control contributes 0.11 rad, so the additive result is 0.19.
+      if (!near(rig.bones.Jaw.rotation.x, 0.19) ||
           !near(rig.bones.Brow_L.rotation.z, -0.085) ||
           !near(rig.bones.Brow_R.rotation.z, 0.085)) {
         throw new Error("Manual expressions did not blend with the talk animation.");
