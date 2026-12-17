@@ -8,6 +8,28 @@ permissions:
   contents: read
   actions: read
 jobs:
+  avatar-studio-facial-expression-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26.13.1"
+      - name: Install Playwright runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run Avatar Studio browser acceptance
+        run: node avatar-studio/browser-acceptance.mjs
+      - name: Upload Avatar Studio evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: avatar-studio-expression-acceptance
+          path: artifacts/avatar-studio/
+          if-no-files-found: warn
+          retention-days: 14
   browser-visual-check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
