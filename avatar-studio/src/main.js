@@ -1028,8 +1028,9 @@ function applyFacialExpression() {
   };
   const applied = avatarRig?.setExpression(values);
   if (!applied) return;
+  const outputIds = { jawOpen: "jaw", blink: "blink", browRaise: "brow" };
   for (const [key, value] of Object.entries(applied)) {
-    const control = $("expression-" + (key === "jawOpen" ? "jaw" : key));
+    const control = $("expression-" + outputIds[key]);
     const output = $(control.id + "-value");
     output.textContent = value.toFixed(2).replace(".", ",");
   }
