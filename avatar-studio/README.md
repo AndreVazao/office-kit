@@ -87,3 +87,6 @@ The editor can save the current character configuration to a versioned `.avatar.
 The editor now exposes three live facial controls backed by the existing facial rig bones: jaw opening, eyelid closure/blink, and eyebrow elevation. The controls are clamped to the 0–1 range and blend additively with the procedural pose animation instead of replacing it. They apply to the live preview and are included in exported skeletal animation sampling.
 
 Project files are saved as schema version 2 with the three expression values. Version 1 project files remain importable; their expression controls default to neutral. The importer continues to reject unknown/missing fields for each schema version and validates all expression values against the matching slider limits before applying any changes. These are rig-level expression controls, not facial blendshapes or muscle simulation; mouth-corner smile/frown deformation remains future work.
+
+
+The direct rig regression page `facial-expression-check.html` is part of the full Chromium acceptance. It checks actual Jaw, bilateral Eyelid and Brow bone transforms, blending with the Talk pose, clamping, non-finite input rejection, and neutral reset. The browser runner captures `facial-expression-rig-check.png` and includes its result in `acceptance-report.json`.
