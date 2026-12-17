@@ -134,3 +134,7 @@ input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: #5689ee; }
   .top-actions .status, .top-actions .export-quality, .top-actions .project-status { grid-column: 1 / -1; }
   .top-actions .glb-player-link { justify-content: center; }
 }
+
+/* Editable facial expression controls */
+.expression-controls { border-color: #3a5273; }
+.expression-help { margin: 4px 0 0; color: #8298b8; font-size: 9px; line-height: 1.5; }
