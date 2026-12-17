@@ -923,7 +923,10 @@ const validateProject = (project) => {
       throw new Error("Valor não suportado no campo " + field + ".");
     }
   }
-  for (const [field, controlId] of Object.entries(projectNumericFields)) {
+  const numericFields = project.schemaVersion === 1
+    ? Object.entries(projectNumericFields).filter(([field]) => !field.startsWith("expression"))
+    : Object.entries(projectNumericFields);
+  for (const [field, controlId] of numericFields) {
     const value = config[field];
     const control = $(controlId);
     if (typeof value !== "number" || !Number.isFinite(value) ||
