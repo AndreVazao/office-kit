@@ -53,6 +53,15 @@ try {
     if (message.type() === "error") pageErrors.push(message.text());
   });
 
+  await page.goto("http://127.0.0.1:4173/facial-expression-check.html", { waitUntil: "networkidle", timeout: 90000 });
+  await page.waitForFunction(() => {
+    const value = document.querySelector("#output")?.textContent || "";
+    return value.startsWith("PASS") || value.startsWith("FAIL");
+  }, null, { timeout: 60000 });
+  const facialRigOutput = await page.locator("#output").innerText();
+  await page.screenshot({ path: join(outputDir, "facial-expression-rig-check.png"), fullPage: true });
+  if (!facialRigOutput.startsWith("PASS")) throw new Error("Facial expression rig acceptance failed: " + facialRigOutput);
+
   await page.goto("http://127.0.0.1:4173/quality-variant-check.html", { waitUntil: "networkidle", timeout: 90000 });
   await page.locator("#run").click();
   await page.waitForFunction(() => {
@@ -255,6 +264,7 @@ try {
   const report = {
     result: "PASS",
     harness: "PASS",
+    facialExpressionRig: { result: "PASS", details: facialRigOutput },
     actualAvatarScreenshots: ["andre-front.png", "andre-three-quarter.png", "andre-profile.png"],
     actualAvatarGlb: "andre-high.glb",
     glbBytes: bytes.length,
