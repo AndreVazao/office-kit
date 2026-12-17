@@ -67,6 +67,23 @@ try {
   await page.waitForFunction(() => document.querySelector("#viewport canvas")?.width > 0, null, { timeout: 60000 });
   await page.waitForTimeout(2500);
 
+  // Facial expression controls must update the rig live and persist in schema v2 project files.
+  await page.locator("#expression-jaw").fill("0.65");
+  await page.locator("#expression-blink").fill("0.4");
+  await page.locator("#expression-brow").fill("0.75");
+  const expressionValues = await page.evaluate(() => ({
+    jaw: Number(document.querySelector("#expression-jaw").value),
+    blink: Number(document.querySelector("#expression-blink").value),
+    brow: Number(document.querySelector("#expression-brow").value),
+    jawLabel: document.querySelector("#expression-jaw-value").textContent,
+    blinkLabel: document.querySelector("#expression-blink-value").textContent,
+    browLabel: document.querySelector("#expression-brow-value").textContent
+  }));
+  if (expressionValues.jaw !== 0.65 || expressionValues.blink !== 0.4 || expressionValues.brow !== 0.75 ||
+      expressionValues.jawLabel !== "0,65" || expressionValues.blinkLabel !== "0,40" || expressionValues.browLabel !== "0,75") {
+    throw new Error("Facial expression controls did not update their live values: " + JSON.stringify(expressionValues));
+  }
+
   // Save/load round-trip: the project file must restore supported controls without carrying private photo data.
   await page.locator("#height").evaluate((input) => {
     input.value = "1.07";
@@ -85,8 +102,9 @@ try {
   const projectPath = join(outputDir, "avatar-project-roundtrip.avatar.json");
   await projectDownload.saveAs(projectPath);
   const projectJson = JSON.parse(await readFile(projectPath, "utf8"));
-  if (projectJson.format !== "office-kit-avatar-project" || projectJson.schemaVersion !== 1 ||
-      projectJson.config.height !== 1.07 || projectJson.config.faceWidth !== 1.14 ||
+  if (projectJson.format !== "office-kit-avatar-project" || projectJson.schemaVersion !== 2 ||
+      projectJson.config.expressionJaw !== 0.65 || projectJson.config.expressionBlink !== 0.4 ||
+      projectJson.config.expressionBrow !== 0.75 || projectJson.config.height !== 1.07 || projectJson.config.faceWidth !== 1.14 ||
       projectJson.config.outfit !== "casual" || Object.keys(projectJson.config).some((key) => /photo|landmark|image|credential|token/i.test(key))) {
     throw new Error("Saved Avatar Studio project did not match the versioned privacy-safe schema.");
   }
