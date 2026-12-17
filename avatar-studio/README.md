@@ -80,3 +80,10 @@ Do not add imports from Office Kit runtime packages and do not change root packa
 ## Local project files
 
 The editor can save the current character configuration to a versioned `.avatar.json` file and reopen it later on another device. The file contains only the selected preset and editable morphology, appearance, clothing and colour values. It does **not** contain the reference photograph, facial landmark coordinates, credentials, or any remote identifiers. Files are read and written locally in the browser; imports are limited to 256 KB and validated against the supported schema, control ranges, enumerated options and colour format before the live avatar is changed. Schema version 1 is identified by `format: office-kit-avatar-project`.
+
+
+## Editable facial expressions — schema v2
+
+The editor now exposes three live facial controls backed by the existing facial rig bones: jaw opening, eyelid closure/blink, and eyebrow elevation. The controls are clamped to the 0–1 range and blend additively with the procedural pose animation instead of replacing it. They apply to the live preview and are included in exported skeletal animation sampling.
+
+Project files are saved as schema version 2 with the three expression values. Version 1 project files remain importable; their expression controls default to neutral. The importer continues to reject unknown/missing fields for each schema version and validates all expression values against the matching slider limits before applying any changes. These are rig-level expression controls, not facial blendshapes or muscle simulation; mouth-corner smile/frown deformation remains future work.
