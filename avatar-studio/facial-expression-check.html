@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avatar Studio facial expression rig acceptance</title>
+  <style>
+    body { margin: 0; padding: 24px; color: #e5e7eb; background: #101827; font: 14px system-ui, sans-serif; }
+    pre { padding: 16px; border-radius: 8px; background: #1b293d; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Facial expression rig acceptance</h1>
+  <pre id="output">RUNNING</pre>
+  <script type="module">
+    import * as THREE from "three";
+    import { createAvatarRig } from "./src/rig.js";
+
+    const output = document.querySelector("#output");
+    const near = (actual, expected, tolerance = 0.0001) => Math.abs(actual - expected) <= tolerance;
+    try {
+      const root = new THREE.Group();
+      const rig = createAvatarRig(root);
+      const applied = rig.setExpression({ jawOpen: 0.5, blink: 0.4, browRaise: 0.75 });
+      if (applied.jawOpen !== 0.5 || applied.blink !== 0.4 || applied.browRaise !== 0.75) {
+        throw new Error("Expression values were not accepted by the rig API.");
+      }
+      if (!near(rig.bones.Jaw.rotation.x, 0.11)) {
+        throw new Error("Jaw bone did not receive the expected manual opening.");
+      }
+      if (!near(rig.bones.Eyelid_L.scale.y, 0.624, 0.001) ||
+          !near(rig.bones.Eyelid_R.scale.y, 0.624, 0.001)) {
+        throw new Error("Both eyelid bones did not receive the expected closure.");
+      }
+      if (!near(rig.bones.Brow_L.rotation.z, -0.06) ||
+          !near(rig.bones.Brow_R.rotation.z, 0.06)) {
+        throw new Error("Eyebrow bones did not receive symmetric elevation.");
+      }
+
+      rig.setMode("talk");
+      if (!near(rig.bones.Jaw.rotation.x, 0.30) ||
+          !near(rig.bones.Brow_L.rotation.z, -0.085) ||
+          !near(rig.bones.Brow_R.rotation.z, 0.085)) {
+        throw new Error("Manual expressions did not blend with the talk animation.");
+      }
+
+      const clamped = rig.setExpression({ jawOpen: 2, blink: -1, browRaise: 1.5 });
+      if (clamped.jawOpen !== 1 || clamped.blink !== 0 || clamped.browRaise !== 1) {
+        throw new Error("Expression values were not clamped to the supported range.");
+      }
+      if (!near(rig.bones.Jaw.rotation.x, 0.30) ||
+          !near(rig.bones.Eyelid_L.scale.y, 1, 0.001)) {
+        throw new Error("Clamped expression values were not applied to the bones.");
+      }
+
+      const stable = rig.setExpression({ jawOpen: Number.NaN, blink: Number.POSITIVE_INFINITY, browRaise: 0.25 });
+      if (stable.jawOpen !== 1 || stable.blink !== 0 || stable.browRaise !== 0.25) {
+        throw new Error("Non-finite expression values changed previously valid state.");
+      }
+
+      rig.setExpression({ jawOpen: 0, blink: 0, browRaise: 0 });
+      rig.setMode("idle");
+      if (!near(rig.bones.Jaw.rotation.x, 0) ||
+          !near(rig.bones.Eyelid_L.scale.y, 1) ||
+          !near(rig.bones.Brow_L.rotation.z, 0)) {
+        throw new Error("Neutral expression did not restore the facial rig.");
+      }
+
+      output.textContent = "PASS: jaw, bilateral eyelids, bilateral brows, animation blending, clamping, non-finite rejection and neutral reset.";
+    } catch (error) {
+      output.textContent = "FAIL: " + (error?.stack || error);
+      throw error;
+    }
+  </script>
+</body>
+</html>
