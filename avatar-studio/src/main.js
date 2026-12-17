@@ -889,7 +889,7 @@ const readProjectConfig = () => ({
 const downloadProject = () => {
   const project = {
     format: "office-kit-avatar-project",
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdAt: new Date().toISOString(),
     config: readProjectConfig()
   };
