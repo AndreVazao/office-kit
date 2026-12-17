@@ -103,8 +103,22 @@
           </label>
         </div>
 
+        <div class="control-group expression-controls">
+          <div class="group-title"><h3>Expressão facial</h3><span>03</span></div>
+          <label class="slider-field">Abertura da mandíbula <output id="expression-jaw-value">0,00</output>
+            <input id="expression-jaw" type="range" min="0" max="1" value="0" step="0.01">
+          </label>
+          <label class="slider-field">Fecho das pálpebras <output id="expression-blink-value">0,00</output>
+            <input id="expression-blink" type="range" min="0" max="1" value="0" step="0.01">
+          </label>
+          <label class="slider-field">Elevação das sobrancelhas <output id="expression-brow-value">0,00</output>
+            <input id="expression-brow" type="range" min="0" max="1" value="0" step="0.01">
+          </label>
+          <p class="expression-help">Controlos manuais em tempo real. As animações continuam a funcionar e combinam-se com estes ajustes.</p>
+        </div>
+
         <div class="control-group">
-          <div class="group-title"><h3>Aparência</h3><span>03</span></div>
+          <div class="group-title"><h3>Aparência</h3><span>04</span></div>
           <label class="field">Tom de pele
             <select id="skin">
               <option value="#c98f70">Médio quente</option>
