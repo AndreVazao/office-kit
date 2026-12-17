@@ -68,9 +68,13 @@ try {
   await page.waitForTimeout(2500);
 
   // Facial expression controls must update the rig live and persist in schema v2 project files.
-  await page.locator("#expression-jaw").fill("0.65");
-  await page.locator("#expression-blink").fill("0.4");
-  await page.locator("#expression-brow").fill("0.75");
+  for (const [id, value] of [["expression-jaw", "0.65"], ["expression-blink", "0.4"], ["expression-brow", "0.75"]]) {
+    await page.locator("#" + id).evaluate((input, nextValue) => {
+      input.value = nextValue;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, value);
+  }
   const expressionValues = await page.evaluate(() => ({
     jaw: Number(document.querySelector("#expression-jaw").value),
     blink: Number(document.querySelector("#expression-blink").value),
@@ -119,9 +123,13 @@ try {
   const restoredProject = await page.evaluate(() => ({
     height: Number(document.querySelector("#height").value),
     faceWidth: Number(document.querySelector("#face-width").value),
-    outfit: document.querySelector("#outfit").value
+    outfit: document.querySelector("#outfit").value,
+    expressionJaw: Number(document.querySelector("#expression-jaw").value),
+    expressionBlink: Number(document.querySelector("#expression-blink").value),
+    expressionBrow: Number(document.querySelector("#expression-brow").value)
   }));
-  if (restoredProject.height !== 1.07 || restoredProject.faceWidth !== 1.14 || restoredProject.outfit !== "casual") {
+  if (restoredProject.height !== 1.07 || restoredProject.faceWidth !== 1.14 || restoredProject.outfit !== "casual" ||
+      restoredProject.expressionJaw !== 0.65 || restoredProject.expressionBlink !== 0.4 || restoredProject.expressionBrow !== 0.75) {
     throw new Error("Avatar Studio did not restore the saved project controls: " + JSON.stringify(restoredProject));
   }
   const invalidProjectPath = join(outputDir, "invalid-avatar-project.json");
