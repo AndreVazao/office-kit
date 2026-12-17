@@ -772,6 +772,9 @@ function readConfig() {
     eyeSpacing: $("eye-spacing").value,
     hairLength: $("hair-length").value,
     hairStyle: $("hair-style").value,
+    expressionJaw: $("expression-jaw").value,
+    expressionBlink: $("expression-blink").value,
+    expressionBrow: $("expression-brow").value,
     gender: presets[$("preset").value].gender
   };
 }
@@ -812,6 +815,7 @@ function renderCharacter() {
     return `<div class="quality-profile ${profile.fits ? "fits" : "exceeds"}"><span>${profile.label}</span><strong>${status}</strong><small>${Math.round(ratio * 100)}% do limite mais restritivo · ${details}</small></div>`;
   }).join("");
   avatarRig.setMode($("pose-mode")?.value || "idle");
+  applyFacialExpression();
   avatarRig.setVisible(Boolean($("show-rig")?.checked));
 
   const preset = presets[config.preset];
@@ -839,12 +843,15 @@ $("preset").addEventListener("change", applyPreset);
 const projectConfigFields = [
   "preset", "outfit", "height", "build", "head", "shoulders", "skin",
   "hair", "beardColor", "beard", "faceWidth", "jawWidth", "noseSize",
-  "eyeSpacing", "hairLength", "hairStyle"
+  "eyeSpacing", "hairLength", "hairStyle",
+  "expressionJaw", "expressionBlink", "expressionBrow"
 ];
+const legacyProjectConfigFields = projectConfigFields.slice(0, -3);
 const projectNumericFields = {
   height: "height", build: "build", head: "head", shoulders: "shoulders",
   faceWidth: "face-width", jawWidth: "jaw-width", noseSize: "nose-size",
-  eyeSpacing: "eye-spacing", hairLength: "hair-length"
+  eyeSpacing: "eye-spacing", hairLength: "hair-length",
+  expressionJaw: "expression-jaw", expressionBlink: "expression-blink", expressionBrow: "expression-brow"
 };
 const projectSelectFields = {
   preset: "preset", outfit: "outfit", hair: "hair", beard: "beard", hairStyle: "hair-style"
@@ -870,12 +877,15 @@ const readProjectConfig = () => ({
   noseSize: Number($("nose-size").value),
   eyeSpacing: Number($("eye-spacing").value),
   hairLength: Number($("hair-length").value),
-  hairStyle: $("hair-style").value
+  hairStyle: $("hair-style").value,
+  expressionJaw: Number($("expression-jaw").value),
+  expressionBlink: Number($("expression-blink").value),
+  expressionBrow: Number($("expression-brow").value)
 });
 const downloadProject = () => {
   const project = {
     format: "office-kit-avatar-project",
-    schemaVersion: 1,
+    schemaVersion: 2,
     createdAt: new Date().toISOString(),
     config: readProjectConfig()
   };
@@ -892,12 +902,13 @@ const downloadProject = () => {
 };
 const validateProject = (project) => {
   if (!project || typeof project !== "object" || Array.isArray(project) ||
-      project.format !== "office-kit-avatar-project" || project.schemaVersion !== 1 ||
+      project.format !== "office-kit-avatar-project" || ![1, 2].includes(project.schemaVersion) ||
       !project.config || typeof project.config !== "object" || Array.isArray(project.config)) {
     throw new Error("Formato ou versão do projeto não reconhecidos.");
   }
   const config = project.config;
-  const expected = [...projectConfigFields].sort();
+  const fields = project.schemaVersion === 1 ? legacyProjectConfigFields : projectConfigFields;
+  const expected = [...fields].sort();
   const actual = Object.keys(config).sort();
   if (actual.length !== expected.length || actual.some((key, index) => key !== expected[index])) {
     throw new Error("O projeto contém campos em falta ou não suportados.");
@@ -908,7 +919,10 @@ const validateProject = (project) => {
       throw new Error("Valor não suportado no campo " + field + ".");
     }
   }
-  for (const [field, controlId] of Object.entries(projectNumericFields)) {
+  const numericFields = project.schemaVersion === 1
+    ? Object.entries(projectNumericFields).filter(([field]) => !field.startsWith("expression"))
+    : Object.entries(projectNumericFields);
+  for (const [field, controlId] of numericFields) {
     const value = config[field];
     const control = $(controlId);
     if (typeof value !== "number" || !Number.isFinite(value) ||
@@ -944,6 +958,9 @@ const applyProjectConfig = (config) => {
   $("eye-spacing").value = String(config.eyeSpacing);
   $("hair-length").value = String(config.hairLength);
   $("hair-style").value = config.hairStyle;
+  $("expression-jaw").value = String(config.expressionJaw ?? 0);
+  $("expression-blink").value = String(config.expressionBlink ?? 0);
+  $("expression-brow").value = String(config.expressionBrow ?? 0);
   renderCharacter();
 };
 $("save-project").addEventListener("click", downloadProject);
@@ -998,6 +1015,27 @@ for (const id of ["outfit", "height", "build", "head", "shoulders", "skin", "hai
   $(id).addEventListener("input", renderCharacter);
   $(id).addEventListener("change", renderCharacter);
 }
+
+function applyFacialExpression() {
+  const values = {
+    jawOpen: Number($("expression-jaw").value),
+    blink: Number($("expression-blink").value),
+    browRaise: Number($("expression-brow").value)
+  };
+  const applied = avatarRig?.setExpression(values);
+  if (!applied) return;
+  const outputIds = { jawOpen: "jaw", blink: "blink", browRaise: "brow" };
+  for (const [key, value] of Object.entries(applied)) {
+    const control = $("expression-" + outputIds[key]);
+    const output = $(control.id + "-value");
+    output.textContent = value.toFixed(2).replace(".", ",");
+  }
+}
+for (const id of ["expression-jaw", "expression-blink", "expression-brow"]) {
+  $(id).addEventListener("input", applyFacialExpression);
+  $(id).addEventListener("change", applyFacialExpression);
+}
+
 
 window.addEventListener("avatar:identity-measurements", (event) => {
   if (currentPreset === "robot") return;

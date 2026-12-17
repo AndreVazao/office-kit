@@ -53,6 +53,15 @@ try {
     if (message.type() === "error") pageErrors.push(message.text());
   });
 
+  await page.goto("http://127.0.0.1:4173/facial-expression-check.html", { waitUntil: "networkidle", timeout: 90000 });
+  await page.waitForFunction(() => {
+    const value = document.querySelector("#output")?.textContent || "";
+    return value.startsWith("PASS") || value.startsWith("FAIL");
+  }, null, { timeout: 60000 });
+  const facialRigOutput = await page.locator("#output").innerText();
+  await page.screenshot({ path: join(outputDir, "facial-expression-rig-check.png"), fullPage: true });
+  if (!facialRigOutput.startsWith("PASS")) throw new Error("Facial expression rig acceptance failed: " + facialRigOutput);
+
   await page.goto("http://127.0.0.1:4173/quality-variant-check.html", { waitUntil: "networkidle", timeout: 90000 });
   await page.locator("#run").click();
   await page.waitForFunction(() => {
@@ -66,6 +75,27 @@ try {
   await page.goto("http://127.0.0.1:4173/index.html", { waitUntil: "networkidle", timeout: 90000 });
   await page.waitForFunction(() => document.querySelector("#viewport canvas")?.width > 0, null, { timeout: 60000 });
   await page.waitForTimeout(2500);
+
+  // Facial expression controls must update the rig live and persist in schema v2 project files.
+  for (const [id, value] of [["expression-jaw", "0.65"], ["expression-blink", "0.4"], ["expression-brow", "0.75"]]) {
+    await page.locator("#" + id).evaluate((input, nextValue) => {
+      input.value = nextValue;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, value);
+  }
+  const expressionValues = await page.evaluate(() => ({
+    jaw: Number(document.querySelector("#expression-jaw").value),
+    blink: Number(document.querySelector("#expression-blink").value),
+    brow: Number(document.querySelector("#expression-brow").value),
+    jawLabel: document.querySelector("#expression-jaw-value").textContent,
+    blinkLabel: document.querySelector("#expression-blink-value").textContent,
+    browLabel: document.querySelector("#expression-brow-value").textContent
+  }));
+  if (expressionValues.jaw !== 0.65 || expressionValues.blink !== 0.4 || expressionValues.brow !== 0.75 ||
+      expressionValues.jawLabel !== "0,65" || expressionValues.blinkLabel !== "0,40" || expressionValues.browLabel !== "0,75") {
+    throw new Error("Facial expression controls did not update their live values: " + JSON.stringify(expressionValues));
+  }
 
   // Save/load round-trip: the project file must restore supported controls without carrying private photo data.
   await page.locator("#height").evaluate((input) => {
@@ -85,8 +115,9 @@ try {
   const projectPath = join(outputDir, "avatar-project-roundtrip.avatar.json");
   await projectDownload.saveAs(projectPath);
   const projectJson = JSON.parse(await readFile(projectPath, "utf8"));
-  if (projectJson.format !== "office-kit-avatar-project" || projectJson.schemaVersion !== 1 ||
-      projectJson.config.height !== 1.07 || projectJson.config.faceWidth !== 1.14 ||
+  if (projectJson.format !== "office-kit-avatar-project" || projectJson.schemaVersion !== 2 ||
+      projectJson.config.expressionJaw !== 0.65 || projectJson.config.expressionBlink !== 0.4 ||
+      projectJson.config.expressionBrow !== 0.75 || projectJson.config.height !== 1.07 || projectJson.config.faceWidth !== 1.14 ||
       projectJson.config.outfit !== "casual" || Object.keys(projectJson.config).some((key) => /photo|landmark|image|credential|token/i.test(key))) {
     throw new Error("Saved Avatar Studio project did not match the versioned privacy-safe schema.");
   }
@@ -101,11 +132,37 @@ try {
   const restoredProject = await page.evaluate(() => ({
     height: Number(document.querySelector("#height").value),
     faceWidth: Number(document.querySelector("#face-width").value),
-    outfit: document.querySelector("#outfit").value
+    outfit: document.querySelector("#outfit").value,
+    expressionJaw: Number(document.querySelector("#expression-jaw").value),
+    expressionBlink: Number(document.querySelector("#expression-blink").value),
+    expressionBrow: Number(document.querySelector("#expression-brow").value)
   }));
-  if (restoredProject.height !== 1.07 || restoredProject.faceWidth !== 1.14 || restoredProject.outfit !== "casual") {
+  if (restoredProject.height !== 1.07 || restoredProject.faceWidth !== 1.14 || restoredProject.outfit !== "casual" ||
+      restoredProject.expressionJaw !== 0.65 || restoredProject.expressionBlink !== 0.4 || restoredProject.expressionBrow !== 0.75) {
     throw new Error("Avatar Studio did not restore the saved project controls: " + JSON.stringify(restoredProject));
   }
+
+  // Schema v1 remains importable and receives neutral defaults for expression fields added in v2.
+  const legacyProjectPath = join(outputDir, "legacy-avatar-project.avatar.json");
+  const legacyProject = {
+    ...projectJson,
+    schemaVersion: 1,
+    config: Object.fromEntries(Object.entries(projectJson.config).filter(([key]) =>
+      !["expressionJaw", "expressionBlink", "expressionBrow"].includes(key)
+    ))
+  };
+  await writeFile(legacyProjectPath, JSON.stringify(legacyProject));
+  await page.locator("#project-file").setInputFiles(legacyProjectPath);
+  await page.waitForFunction(() => document.querySelector("#project-status")?.textContent.startsWith("Projeto carregado:"));
+  const legacyExpressionDefaults = await page.evaluate(() => ({
+    jaw: Number(document.querySelector("#expression-jaw").value),
+    blink: Number(document.querySelector("#expression-blink").value),
+    brow: Number(document.querySelector("#expression-brow").value)
+  }));
+  if (legacyExpressionDefaults.jaw !== 0 || legacyExpressionDefaults.blink !== 0 || legacyExpressionDefaults.brow !== 0) {
+    throw new Error("Schema v1 project did not restore neutral facial expressions: " + JSON.stringify(legacyExpressionDefaults));
+  }
+
   const invalidProjectPath = join(outputDir, "invalid-avatar-project.json");
   await writeFile(invalidProjectPath, JSON.stringify({ format: "unexpected", schemaVersion: 99, config: {} }));
   await page.locator("#project-file").setInputFiles(invalidProjectPath);
@@ -207,6 +264,7 @@ try {
   const report = {
     result: "PASS",
     harness: "PASS",
+    facialExpressionRig: { result: "PASS", details: facialRigOutput },
     actualAvatarScreenshots: ["andre-front.png", "andre-three-quarter.png", "andre-profile.png"],
     actualAvatarGlb: "andre-high.glb",
     glbBytes: bytes.length,

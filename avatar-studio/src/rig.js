@@ -320,6 +320,7 @@ export function createAvatarRig(parent) {
     restScale[name] = bone.scale.clone();
   }
   let mode = "idle";
+  const expression = { jawOpen: 0, blink: 0, browRaise: 0 };
   const reset = () => {
     for (const [name, bone] of Object.entries(bones)) {
       bone.rotation.copy(rest[name]);
@@ -400,12 +401,14 @@ export function createAvatarRig(parent) {
     for (const side of ["L", "R"]) {
       const eyelid = bones["Eyelid_" + side];
       const brow = bones["Brow_" + side];
-      if (eyelid) eyelid.scale.y = 1 - blink * 0.94;
+      if (eyelid) eyelid.scale.y = (1 - blink * 0.94) * (1 - expression.blink * 0.94);
       if (brow) {
         const direction = side === "L" ? -1 : 1;
-        brow.rotation.z = mode === "talk" ? direction * (0.025 + Math.max(0, wave) * 0.035) : mode === "work" ? direction * 0.012 : 0;
+        const animatedBrow = mode === "talk" ? 0.025 + Math.max(0, wave) * 0.035 : mode === "work" ? 0.012 : 0;
+        brow.rotation.z = direction * (animatedBrow + expression.browRaise * 0.08);
       }
     }
+    if (jaw) jaw.rotation.x += expression.jawOpen * 0.22;
 
     // Finger articulation: subtle relaxed curl in idle, stronger curl while
     // working/talking, with a small alternating motion during walk.
@@ -447,6 +450,15 @@ export function createAvatarRig(parent) {
       reset();
       update(0);
     },
+    setExpression(values = {}) {
+      for (const key of ["jawOpen", "blink", "browRaise"]) {
+        const value = Number(values[key] ?? expression[key]);
+        if (Number.isFinite(value)) expression[key] = THREE.MathUtils.clamp(value, 0, 1);
+      }
+      update(0);
+      return { ...expression };
+    },
+    getExpression() { return { ...expression }; },
     setVisible(visible) { helper.visible = Boolean(visible); },
     update
   };
