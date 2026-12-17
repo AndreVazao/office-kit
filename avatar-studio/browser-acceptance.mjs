@@ -132,6 +132,28 @@ try {
       restoredProject.expressionJaw !== 0.65 || restoredProject.expressionBlink !== 0.4 || restoredProject.expressionBrow !== 0.75) {
     throw new Error("Avatar Studio did not restore the saved project controls: " + JSON.stringify(restoredProject));
   }
+
+  // Schema v1 remains importable and receives neutral defaults for expression fields added in v2.
+  const legacyProjectPath = join(outputDir, "legacy-avatar-project.avatar.json");
+  const legacyProject = {
+    ...projectJson,
+    schemaVersion: 1,
+    config: Object.fromEntries(Object.entries(projectJson.config).filter(([key]) =>
+      !["expressionJaw", "expressionBlink", "expressionBrow"].includes(key)
+    ))
+  };
+  await writeFile(legacyProjectPath, JSON.stringify(legacyProject));
+  await page.locator("#project-file").setInputFiles(legacyProjectPath);
+  await page.waitForFunction(() => document.querySelector("#project-status")?.textContent.startsWith("Projeto carregado:"));
+  const legacyExpressionDefaults = await page.evaluate(() => ({
+    jaw: Number(document.querySelector("#expression-jaw").value),
+    blink: Number(document.querySelector("#expression-blink").value),
+    brow: Number(document.querySelector("#expression-brow").value)
+  }));
+  if (legacyExpressionDefaults.jaw !== 0 || legacyExpressionDefaults.blink !== 0 || legacyExpressionDefaults.brow !== 0) {
+    throw new Error("Schema v1 project did not restore neutral facial expressions: " + JSON.stringify(legacyExpressionDefaults));
+  }
+
   const invalidProjectPath = join(outputDir, "invalid-avatar-project.json");
   await writeFile(invalidProjectPath, JSON.stringify({ format: "unexpected", schemaVersion: 99, config: {} }));
   await page.locator("#project-file").setInputFiles(invalidProjectPath);
