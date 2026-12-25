@@ -75,3 +75,30 @@ Cleanup was hardened: parent-spoof decoy-handle acquisition is inside the `try/f
 - Current main remains `eb8e091b99480cf223824f4e0e14e2a089223e9a`. PR #139 remains Draft and unmerged. The branch was 190 commits ahead and 0 behind main at this checkpoint.
 - Production gates remain: #104 installer/update/recovery, #110 commercial publisher trust/provisioning, #140 System32 provenance and production launcher/handoff, #141 protected anti-replay high-water mark/TPM NV. The production resolver still derives SystemRoot/WINDIR from inherited environment; the GetSystemDirectoryW probe and MSIX experiment are not yet a production trust root or authenticated host channel. Do not mark production-ready.
 - Universal remains backend-neutral; DGM-MAT and VST editions remain isolated. No VST/DGM-MAT backend repositories, credentials, trust stores or main-branch settings were changed.
+
+
+## 2026-12-25 — selected packaged-parent launch boundary test
+
+The MSIX activation workflow now keeps the prototype bootstrapper alive for a bounded
+20-second diagnostic window after writing its activation marker. During that window,
+the un-packaged same-user process-identity lab:
+
+1. Opens the reported bootstrapper PID with only process-create and query rights.
+2. Independently checks the live handle's executable image, package family and full
+   package name against the installed package.
+3. Requires the selected bootstrapper process to remain alive.
+4. Uses that verified live handle as `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS` while
+   attempting to create the package-local Node runtime with a fixed inert timer.
+5. Requires Windows to reject process creation with `ERROR_ACCESS_DENIED (5)`.
+
+Any successful process creation, unexpected Win32 error, unavailable process handle,
+identity mismatch or expired bootstrapper window fails the test. The test does not
+use the reported parent PID as proof: it opens and checks the live process object
+before passing that handle to `CreateProcessW`.
+
+This is a focused adversarial test of a potential PICE parent-attribute bypass. It
+does not authenticate production IPC, prove System32 provenance in the Node host,
+or establish that the normal launcher works without installer provisioning. Both
+Windows Node matrix jobs execute the test through the signed disposable MSIX
+activation workflow. No Office Kit host, backend, credentials or Avatar Studio
+code is launched or modified by this test.

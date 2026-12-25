@@ -63,7 +63,12 @@ internal static class Program
 
             var resultJson = JsonSerializer.Serialize(result);
             if (package.Status == "packaged")
+            {
                 WritePackageActivationMarker(resultJson, package.FamilyName!);
+                // Keep the prototype bootstrapper alive briefly so the CI adversarial
+                // lab can test whether a same-user process can spoof it as the parent.
+                Thread.Sleep(TimeSpan.FromSeconds(20));
+            }
 
             Console.WriteLine(resultJson);
             return 0;

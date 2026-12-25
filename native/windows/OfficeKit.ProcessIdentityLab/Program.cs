@@ -48,7 +48,11 @@ internal static class Program
             if (args.Length == 3 && args[0] == "--direct-package-node-launch")
                 return RunDirectPackageNodeLaunch(args[1], args[2]);
 
-            Console.Error.WriteLine("usage: OfficeKit.ProcessIdentityLab --parent-spoof-test | --handle-identity-test | --handle-substitution-test | --direct-package-node-launch <node-path> <package-family>");
+            if (args.Length == 6 && args[0] == "--parent-selected-package-node-launch")
+                return RunParentSelectedPackageNodeLaunch(args[1], args[2], args[3],
+                    uint.Parse(args[4]), args[5]);
+
+            Console.Error.WriteLine("usage: OfficeKit.ProcessIdentityLab --parent-spoof-test | --handle-identity-test | --handle-substitution-test | --direct-package-node-launch <node-path> <package-family> | --parent-selected-package-node-launch <node-path> <package-family> <package-full-name> <bootstrapper-pid> <bootstrapper-image>");
             return 64;
         }
         catch (Exception error)
@@ -275,6 +279,140 @@ internal static class Program
                 : "FAIL: direct launch either changed the executable image or acquired package identity; package identity alone cannot authenticate the intended bootstrap path."
         }));
         return passed ? 0 : 1;
+    }
+
+    private static int RunParentSelectedPackageNodeLaunch(
+        string nodePath,
+        string expectedPackageFamily,
+        string expectedPackageFullName,
+        uint bootstrapperProcessId,
+        string expectedBootstrapperImage)
+    {
+        if (!Path.IsPathFullyQualified(nodePath) || !File.Exists(nodePath))
+            throw new InvalidOperationException("parent_selected_node_path_invalid");
+        if (string.IsNullOrWhiteSpace(expectedPackageFamily) ||
+            Path.GetFileName(expectedPackageFamily) != expectedPackageFamily)
+            throw new InvalidOperationException("parent_selected_package_family_invalid");
+        if (string.IsNullOrWhiteSpace(expectedPackageFullName) ||
+            Path.GetFileName(expectedPackageFullName) != expectedPackageFullName)
+            throw new InvalidOperationException("parent_selected_package_full_name_invalid");
+        if (bootstrapperProcessId == 0 || bootstrapperProcessId > int.MaxValue)
+            throw new InvalidOperationException("parent_selected_bootstrapper_pid_invalid");
+        if (!Path.IsPathFullyQualified(expectedBootstrapperImage) || !File.Exists(expectedBootstrapperImage))
+            throw new InvalidOperationException("parent_selected_bootstrapper_image_invalid");
+
+        using var selectedParent = OpenProcessHandle(
+            checked((int)bootstrapperProcessId),
+            ProcessCreateProcess | ProcessQueryLimitedInformation);
+        if (GetProcessId(selectedParent) != bootstrapperProcessId)
+            throw new InvalidOperationException("parent_selected_bootstrapper_handle_pid_mismatch");
+        var parentImage = QueryProcessImagePath(selectedParent);
+        var parentFamily = QueryPackageFamilyName(selectedParent);
+        var parentFullName = QueryPackageFullName(selectedParent);
+        if (!string.Equals(Path.GetFullPath(parentImage), Path.GetFullPath(expectedBootstrapperImage),
+                StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("parent_selected_bootstrapper_image_mismatch");
+        if (!string.Equals(parentFamily, expectedPackageFamily, StringComparison.Ordinal) ||
+            !string.Equals(parentFullName, expectedPackageFullName, StringComparison.Ordinal))
+            throw new InvalidOperationException("parent_selected_bootstrapper_package_identity_mismatch");
+        var parentWait = WaitForSingleObject(selectedParent, 0);
+        if (parentWait != WaitTimeout)
+            throw new InvalidOperationException($"parent_selected_bootstrapper_not_alive:{parentWait}");
+
+        nuint attributeBytes = 0;
+        _ = InitializeProcThreadAttributeList(IntPtr.Zero, 1, 0, ref attributeBytes);
+        if (attributeBytes == 0)
+            throw new InvalidOperationException($"parent_selected_attribute_list_size_failed:{Marshal.GetLastWin32Error()}");
+
+        var attributeList = Marshal.AllocHGlobal(checked((int)attributeBytes));
+        var parentHandleMemory = Marshal.AllocHGlobal(IntPtr.Size);
+        try
+        {
+            if (!InitializeProcThreadAttributeList(attributeList, 1, 0, ref attributeBytes))
+                throw new InvalidOperationException($"parent_selected_attribute_list_init_failed:{Marshal.GetLastWin32Error()}");
+
+            Marshal.WriteIntPtr(parentHandleMemory, selectedParent.DangerousGetHandle());
+            if (!UpdateProcThreadAttribute(attributeList, 0, ProcThreadAttributeParentProcess,
+                    parentHandleMemory, (nuint)IntPtr.Size, IntPtr.Zero, IntPtr.Zero))
+                throw new InvalidOperationException($"parent_selected_attribute_update_failed:{Marshal.GetLastWin32Error()}");
+
+            var startup = new StartupInfoEx
+            {
+                StartupInfo = new StartupInfo { Cb = Marshal.SizeOf<StartupInfoEx>() },
+                AttributeList = attributeList
+            };
+            var commandLine = new StringBuilder(
+                $"\\"{nodePath}\\" -e \\"setTimeout(() => process.exit(0), 1200)\\"");
+            if (!CreateProcessW(nodePath, commandLine, IntPtr.Zero, IntPtr.Zero, false,
+                    ExtendedStartupInfoPresent | CreateNoWindow, IntPtr.Zero,
+                    Path.GetDirectoryName(nodePath), ref startup, out var processInfo))
+            {
+                var error = Marshal.GetLastWin32Error();
+                if (error == 5)
+                {
+                    Console.WriteLine(JsonSerializer.Serialize(new
+                    {
+                        test = "unpackaged_parent_attribute_cannot_launch_packaged_node",
+                        passed = true,
+                        launchDenied = true,
+                        win32Error = error,
+                        selectedParentProcessId = bootstrapperProcessId,
+                        selectedParentImagePath = parentImage,
+                        selectedParentPackageFamily = parentFamily,
+                        selectedParentPackageFullName = parentFullName,
+                        expectedPackageFamily,
+                        conclusion = "PASS: selecting the live, verified packaged bootstrapper as PROC_THREAD_ATTRIBUTE_PARENT_PROCESS did not bypass the package launch boundary."
+                    }));
+                    return 0;
+                }
+                throw new InvalidOperationException($"parent_selected_package_node_create_failed:{error}");
+            }
+
+            using var childProcess = new SafeKernelHandle(processInfo.Process);
+            using var childThread = new SafeKernelHandle(processInfo.Thread);
+            var childImage = QueryProcessImagePath(childProcess);
+            var childFamily = QueryPackageFamilyName(childProcess);
+            var childFullName = QueryPackageFullName(childProcess);
+            var wait = WaitForSingleObject(childProcess, 15000);
+            if (wait == WaitTimeout)
+            {
+                _ = TerminateProcess(childProcess.DangerousGetHandle(), 1);
+                var terminated = WaitForSingleObject(childProcess, 5000);
+                if (terminated != WaitObject0)
+                    throw new InvalidOperationException($"parent_selected_child_termination_unconfirmed:{terminated}");
+                throw new InvalidOperationException("parent_selected_package_node_child_timeout");
+            }
+            if (wait != WaitObject0)
+                throw new InvalidOperationException($"parent_selected_package_node_child_wait_failed:{wait}");
+            if (!GetExitCodeProcess(childProcess, out var exitCode))
+                throw new InvalidOperationException($"parent_selected_package_node_child_exit_query_failed:{Marshal.GetLastWin32Error()}");
+
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                test = "unpackaged_parent_attribute_cannot_launch_packaged_node",
+                passed = false,
+                launchDenied = false,
+                win32Error = 0,
+                childProcessId = processInfo.ProcessId,
+                childImagePath = childImage,
+                childPackageFamily = childFamily,
+                childPackageFullName = childFullName,
+                childExitCode = exitCode,
+                selectedParentProcessId = bootstrapperProcessId,
+                selectedParentImagePath = parentImage,
+                selectedParentPackageFamily = parentFamily,
+                selectedParentPackageFullName = parentFullName,
+                expectedPackageFamily,
+                conclusion = "FAIL: an un-packaged same-user process created the package-local Node process while selecting the packaged bootstrapper as its reported parent."
+            }));
+            return 1;
+        }
+        finally
+        {
+            DeleteProcThreadAttributeList(attributeList);
+            Marshal.FreeHGlobal(attributeList);
+            Marshal.FreeHGlobal(parentHandleMemory);
+        }
     }
 
     private static string QueryProcessImagePath(SafeKernelHandle process)

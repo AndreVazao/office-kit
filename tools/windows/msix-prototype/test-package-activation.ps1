@@ -261,6 +261,22 @@ try {
         throw "prototype_msix_activation_process_id_invalid"
     }
 
+    # The bootstrapper deliberately remains alive for this bounded prototype-only
+    # window. The lab independently opens and validates its live process handle,
+    # then attempts to launch the protected Node runtime while spoofing that process
+    # as PROC_THREAD_ATTRIBUTE_PARENT_PROCESS.
+    $parentSelectedLaunchOutput = & $identityLabExe "--parent-selected-package-node-launch" $nodePathForDirectTest $packageFamilyName ([string]$installed.PackageFullName) ([string]$probe.processId) $expectedProcessImage 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "parent_selected_package_node_launch_test_failed: $($parentSelectedLaunchOutput | Out-String)"
+    }
+    $parentSelectedLaunch = ($parentSelectedLaunchOutput | Out-String) | ConvertFrom-Json
+    Write-Output ("parent_attribute_package_launch_probe=" + ($parentSelectedLaunch | ConvertTo-Json -Compress))
+    if ($parentSelectedLaunch.passed -ne $true -or
+        $parentSelectedLaunch.launchDenied -ne $true -or
+        $parentSelectedLaunch.win32Error -ne 5) {
+        throw "parent_selected_package_node_launch_assertion_failed"
+    }
+
     $nodeChild = $probe.packagedNodeChild
     if ($null -eq $nodeChild) {
         throw "prototype_msix_packaged_node_child_probe_missing"

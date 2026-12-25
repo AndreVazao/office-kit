@@ -110,3 +110,32 @@ The self-test now exercises 17 deterministic cases, including a valid frame and 
 Code/test HEAD `273ff9ce6f3217d6a52d013d048c840794e6b9b7` passed CI [#46891156096](https://github.com/AndreVazao/office-kit/actions/runs/46891156096) and visual [#46891156330](https://github.com/AndreVazao/office-kit/actions/runs/46891156330). Both Windows Node jobs executed the 17-case parser self-test and all three isolated process-identity demonstrations.
 
 The non-zero initial-sequence case is a format rejection, not a replay test. The self-test output explicitly states `replayProtectionImplemented=false`; the parser has no state and accepts the same valid frame repeatedly. Nonce syntax is checked, but entropy generation, peer authentication, session binding and replay prevention remain unimplemented. The process lab does not supply an IPC transport or authenticate the creator. Keep the bootstrapper probe-only and PR #139 Draft.
+
+
+## 2026-12-25 — selected-parent PICE bypass experiment
+
+The MSIX prototype activation workflow now includes an additional negative test
+against `PROC_THREAD_ATTRIBUTE_PARENT_PROCESS`:
+
+- A real Shell-activated, package-identity-bearing bootstrapper remains alive for a
+  bounded 20-second test window.
+- The un-packaged lab opens its live process handle with
+  `PROCESS_CREATE_PROCESS | PROCESS_QUERY_LIMITED_INFORMATION`.
+- The lab verifies the handle's image path, package family and package full name
+  against the installed prototype package before using it as the selected parent.
+- It then attempts to create the protected package-local Node runtime using that
+  selected parent handle and a fixed inert payload.
+- The acceptance assertion requires `CreateProcessW` to fail with
+  `ERROR_ACCESS_DENIED (5)`. Any successful creation or other error is a test
+  failure, not a pass.
+
+This experiment tests a previously unmeasured variant of the direct-launch boundary:
+whether selecting a legitimate packaged parent handle can bypass the denial seen
+when the un-packaged process uses its default parent. It does not infer a result
+until both Windows CI jobs complete on the exact commit. If Windows permits this
+creation, the workflow must fail and the trusted-entry design must be revised.
+
+The result is still not an authenticated bootstrapper-to-host IPC implementation.
+The production resolver still uses inherited environment variables for System32,
+and the probe-only native `GetSystemDirectoryW` result is not consumed by Node.
+Keep #140 open and keep PR #139 Draft regardless of this test result.
