@@ -307,6 +307,7 @@ internal static class Program
         if (GetProcessId(selectedParent) != bootstrapperProcessId)
             throw new InvalidOperationException("parent_selected_bootstrapper_handle_pid_mismatch");
         var parentImage = QueryProcessImagePath(selectedParent);
+        var parentCreationTimeFileTime = GetCreationTime(selectedParent);
         var parentFamily = QueryPackageFamilyName(selectedParent);
         var parentFullName = QueryPackageFullName(selectedParent);
         if (!string.Equals(Path.GetFullPath(parentImage), Path.GetFullPath(expectedBootstrapperImage),
@@ -357,6 +358,7 @@ internal static class Program
                         launchDenied = true,
                         win32Error = error,
                         selectedParentProcessId = bootstrapperProcessId,
+                        selectedParentCreationTimeFileTime = parentCreationTimeFileTime,
                         selectedParentImagePath = parentImage,
                         selectedParentPackageFamily = parentFamily,
                         selectedParentPackageFullName = parentFullName,
@@ -399,6 +401,7 @@ internal static class Program
                 childPackageFullName = childFullName,
                 childExitCode = exitCode,
                 selectedParentProcessId = bootstrapperProcessId,
+                selectedParentCreationTimeFileTime = parentCreationTimeFileTime,
                 selectedParentImagePath = parentImage,
                 selectedParentPackageFamily = parentFamily,
                 selectedParentPackageFullName = parentFullName,
