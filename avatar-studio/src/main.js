@@ -493,7 +493,7 @@ function buildHuman(config) {
   const pelvis = ellipsoid(root, trousers, [0, 0.99, 0], [0.245 * build, 0.19, 0.15], "Pelvis");
   pelvis.userData.rigBodySegment = "pelvis";
   const torso = ellipsoid(root, jacket, [0, 1.34, 0], [torsoWidth, 0.38, 0.17], "Jacket_Torso");
-  torso.userData.rigBodySegment = "torso";
+  torso.userData.rigBodySegment = "jacketTorso";
   const shirtMesh = ellipsoid(root, shirt, [0, 1.39, 0.145], [0.13, 0.30, 0.045], "Shirt");
   // Let the shirt shell follow the spine-to-chest bend instead of rotating as one rigid piece.
   shirtMesh.userData.rigBodySegment = "torso";
@@ -507,7 +507,7 @@ function buildHuman(config) {
     const elbowX = side * (shoulderWidth * 0.98);
     const handX = side * (shoulderWidth * 1.05);
     const shoulderMesh = ellipsoid(root, jacket, [shoulderX, 1.56, 0], [0.105 * shoulder, 0.12, 0.105], "Shoulder");
-    shoulderMesh.userData.rigBlendBones = ["Chest", "UpperArm_" + (side < 0 ? "L" : "R")];
+    shoulderMesh.userData.rigShoulderSide = side < 0 ? "L" : "R";
     makeLimb(root, jacket, [shoulderX, 1.53, 0], [elbowX, 1.18, 0.015], 0.105, "UpperArm_" + (side < 0 ? "L" : "R"));
     makeLimb(root, jacket, [elbowX, 1.18, 0.015], [handX, 0.88, 0.05], 0.078, "Forearm_" + (side < 0 ? "L" : "R"));
     const hand = new THREE.Group();
