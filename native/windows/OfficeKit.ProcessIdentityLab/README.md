@@ -83,7 +83,7 @@ The MSIX activation workflow now keeps the prototype bootstrapper alive for a bo
 20-second diagnostic window after writing its activation marker. During that window,
 the un-packaged same-user process-identity lab:
 
-1. Opens the reported bootstrapper PID with only process-create and query rights.
+1. Opens the reported bootstrapper PID with process-create, query and synchronize rights.
 2. Independently checks the live handle's executable image, package family and full
    package name against the installed package.
 3. Requires the selected bootstrapper process to remain alive.

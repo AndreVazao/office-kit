@@ -7,6 +7,7 @@ internal static class Program
 {
     private const uint ProcessCreateProcess = 0x0080;
     private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const uint ProcessSynchronize = 0x00100000;
     private const uint DuplicateSameAccess = 0x00000002;
     private const uint CreateNoWindow = 0x08000000;
     private const uint WaitObject0 = 0x00000000;
@@ -303,7 +304,7 @@ internal static class Program
 
         using var selectedParent = OpenProcessHandle(
             checked((int)bootstrapperProcessId),
-            ProcessCreateProcess | ProcessQueryLimitedInformation);
+            ProcessCreateProcess | ProcessQueryLimitedInformation | ProcessSynchronize);
         if (GetProcessId(selectedParent) != bootstrapperProcessId)
             throw new InvalidOperationException("parent_selected_bootstrapper_handle_pid_mismatch");
         var parentImage = QueryProcessImagePath(selectedParent);
