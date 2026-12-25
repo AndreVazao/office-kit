@@ -62,6 +62,15 @@ try {
   await page.screenshot({ path: join(outputDir, "facial-expression-rig-check.png"), fullPage: true });
   if (!facialRigOutput.startsWith("PASS")) throw new Error("Facial expression rig acceptance failed: " + facialRigOutput);
 
+  await page.goto("http://127.0.0.1:4173/jacket-shoulder-check.html", { waitUntil: "networkidle", timeout: 90000 });
+  await page.waitForFunction(() => {
+    const value = document.querySelector("#output")?.textContent || "";
+    return value.startsWith("PASS") || value.startsWith("FAIL");
+  }, null, { timeout: 60000 });
+  const jacketShoulderOutput = await page.locator("#output").innerText();
+  await page.screenshot({ path: join(outputDir, "jacket-shoulder-deformation-check.png"), fullPage: true });
+  if (!jacketShoulderOutput.startsWith("PASS")) throw new Error("Jacket shoulder deformation acceptance failed: " + jacketShoulderOutput);
+
   await page.goto("http://127.0.0.1:4173/quality-variant-check.html", { waitUntil: "networkidle", timeout: 90000 });
   await page.locator("#run").click();
   await page.waitForFunction(() => {
