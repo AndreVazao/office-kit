@@ -342,8 +342,7 @@ internal static class Program
                 StartupInfo = new StartupInfo { Cb = Marshal.SizeOf<StartupInfoEx>() },
                 AttributeList = attributeList
             };
-            var commandLine = new StringBuilder(
-                $"\\"{nodePath}\\" -e \\"setTimeout(() => process.exit(0), 1200)\\"");
+            var commandLine = new StringBuilder(string.Concat("\"", nodePath, "\" -e \"setTimeout(() => process.exit(0), 1200)\""));
             if (!CreateProcessW(nodePath, commandLine, IntPtr.Zero, IntPtr.Zero, false,
                     ExtendedStartupInfoPresent | CreateNoWindow, IntPtr.Zero,
                     Path.GetDirectoryName(nodePath), ref startup, out var processInfo))
