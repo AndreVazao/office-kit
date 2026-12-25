@@ -41,19 +41,6 @@
       const point = new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute("position"), index);
       return mesh.applyBoneTransform(index, point);
     };
-    const maximumInfluencedMotion = (mesh, boneName) => {
-      const position = mesh.geometry.getAttribute("position");
-      let best = { delta: 0, index: -1, weight: 0 };
-      for (let i = 0; i < position.count; i += 1) {
-        const weight = weightFor(mesh, boneName, i);
-        if (weight < 0.25) continue;
-        const before = transformedVertex(mesh, i);
-        const after = transformedVertex(mesh, i);
-        const delta = before.distanceTo(after);
-        if (delta > best.delta) best = { delta, index: i, weight };
-      }
-      return best;
-    };
     const findInfluencedVertex = (mesh, boneName) => {
       const position = mesh.geometry.getAttribute("position");
       let best = { index: -1, weight: 0 };
@@ -106,6 +93,7 @@
       }
 
       const rig = createAvatarRig(root);
+      rig.setMode("idle");
       const skinnedTorso = root.getObjectByName("Jacket_Torso_AcceptanceFixture_Skinned");
       const skinnedShoulders = {
         L: root.getObjectByName("Jacket_Shoulder_L_AcceptanceFixture_Skinned"),
