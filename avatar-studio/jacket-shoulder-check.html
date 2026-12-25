@@ -109,9 +109,11 @@
         let sumError = 0;
         for (let i = 0; i < position.count; i += 1) {
           const arm = weightFor(mesh, boneName, i);
+          const oppositeBone = "UpperArm_" + (side === "L" ? "R" : "L");
+          const opposite = weightFor(mesh, oppositeBone, i);
           const chest = weightFor(mesh, "Chest", i);
           if (arm > 0.001) values.push(arm);
-          if (!near(arm + chest, 1, 0.001)) sumError += 1;
+          if (!near(arm + opposite + chest, 1, 0.001)) sumError += 1;
           const x = position.getX(i);
           if (Math.abs(x) > 0.04 && Math.sign(x) !== (side === "L" ? -1 : 1) && arm > 0.001) {
             throw new Error(mesh.name + " assigns an opposite-side vertex to " + boneName + ".");
@@ -119,7 +121,7 @@
         }
         const distinct = new Set(values.map((value) => value.toFixed(2)));
         if (distinct.size < 6) throw new Error(mesh.name + " does not contain a continuous shoulder weight gradient.");
-        if (sumError !== 0) throw new Error(mesh.name + " has non-normalized Chest/upper-arm shoulder weights.");
+        if (sumError !== 0) throw new Error(mesh.name + " has non-normalized Chest/left/right upper-arm shoulder weights.");
         return { distinctWeightLevels: distinct.size, influencedVertices: values.length };
       };
 
