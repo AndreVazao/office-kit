@@ -216,7 +216,7 @@ internal static class Program
             throw new InvalidOperationException("direct_launch_package_family_invalid");
 
         var startup = new StartupInfo { Cb = Marshal.SizeOf<StartupInfo>() };
-        var commandLine = new StringBuilder($"\"{nodePath}\" -e \"setTimeout(() => process.exit(0), 1200)\"");
+            var commandLine = new StringBuilder($"\"{nodePath}\" -e \"setTimeout(() => process.exit(0), 1200)\"");
         if (!CreateProcessDirectW(nodePath, commandLine, IntPtr.Zero, IntPtr.Zero, false,
                 CreateNoWindow, IntPtr.Zero, Path.GetDirectoryName(nodePath), ref startup, out var processInfo))
         {
