@@ -105,7 +105,7 @@ export function createAvatarRig(parent) {
   parent.traverse((object) => {
     if (object.isGroup && (object.userData.rigHeadGroup || object.userData.rigFingerName)) {
       assemblies.push(object);
-    } else if (object.isMesh && (object.userData.rigBoneName || object.userData.rigBlendBones)) {
+    } else if (object.isMesh && (object.userData.rigBoneName || object.userData.rigBlendBones || object.userData.rigShoulderSide)) {
       rigidMeshes.push(object);
     }
   });
@@ -150,11 +150,14 @@ export function createAvatarRig(parent) {
   }
   for (const sourceMesh of rigidMeshes) {
     const blendNames = sourceMesh.userData.rigBlendBones;
+    const shoulderSide = sourceMesh.userData.rigShoulderSide;
     const primaryBone = sourceMesh.userData.rigBoneName;
     const blendIds = blendNames?.map((name) => boneIndex.get(name));
+    const shoulderBoneIds = shoulderSide ? [boneIndex.get("Chest"), boneIndex.get("UpperArm_" + shoulderSide)] : null;
     const boneId = primaryBone ? boneIndex.get(primaryBone) : undefined;
     if (blendNames && blendIds.some((id) => id === undefined)) continue;
-    if (!blendNames && boneId === undefined) continue;
+    if (shoulderSide && (!["L", "R"].includes(shoulderSide) || shoulderBoneIds.some((id) => id === undefined))) continue;
+    if (!blendNames && !shoulderSide && boneId === undefined) continue;
     sourceMesh.updateWorldMatrix(true, false);
     const transform = inverseRootWorld.clone().multiply(sourceMesh.matrixWorld);
     const geometry = sourceMesh.geometry.clone();
@@ -163,7 +166,17 @@ export function createAvatarRig(parent) {
     const indices = new Uint16Array(positions.count * 4);
     const weights = new Float32Array(positions.count * 4);
     for (let i = 0; i < positions.count; i += 1) {
-      if (blendNames) {
+      if (shoulderSide) {
+        const x = positions.getX(i);
+        const y = positions.getY(i);
+        const lateral = THREE.MathUtils.smoothstep(Math.abs(x), 0.19, 0.34);
+        const vertical = THREE.MathUtils.smoothstep(y, 1.48, 1.64);
+        const upperArmWeight = lateral * vertical;
+        indices[i * 4] = shoulderBoneIds[0];
+        indices[i * 4 + 1] = shoulderBoneIds[1];
+        weights[i * 4] = 1 - upperArmWeight;
+        weights[i * 4 + 1] = upperArmWeight;
+      } else if (blendNames) {
         indices[i * 4] = blendIds[0];
         indices[i * 4 + 1] = blendIds[1];
         weights[i * 4] = 0.35;
@@ -210,7 +223,13 @@ export function createAvatarRig(parent) {
     for (let i = 0; i < positions.count; i += 1) {
       const x = positions.getX(i);
       const y = positions.getY(i);
-      if (segment === "pelvis") {
+      if (segment === "jacketTorso") {
+        const lateral = THREE.MathUtils.smoothstep(Math.abs(x), 0.17, 0.33);
+        const shoulderHeight = THREE.MathUtils.smoothstep(y, 1.28, 1.54);
+        const armWeight = lateral * shoulderHeight;
+        indices.push(chestIndex, boneIndex.get("UpperArm_L"), boneIndex.get("UpperArm_R"), 0);
+        weights.push(1 - armWeight, x < 0 ? armWeight : 0, x >= 0 ? armWeight : 0, 0);
+      } else if (segment === "pelvis") {
         const waistToSpine = THREE.MathUtils.clamp((y - 0.86) / 0.36, 0, 1);
         const lateralHip = THREE.MathUtils.clamp((Math.abs(x) - 0.075) / 0.14, 0, 1);
         const thighWeight = (1 - waistToSpine) * lateralHip * 0.55;

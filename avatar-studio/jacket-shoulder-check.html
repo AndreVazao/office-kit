@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avatar Studio jacket shoulder deformation acceptance</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    body { margin: 0; padding: 24px; color: #e5e7eb; background: #101827; font: 14px system-ui, sans-serif; }
+    pre { padding: 16px; border-radius: 8px; background: #1b293d; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Jacket shoulder deformation acceptance</h1>
+  <pre id="output">RUNNING</pre>
+  <script type="module">
+    import * as THREE from "three";
+    import { createAvatarRig } from "./src/rig.js";
+
+    const output = document.querySelector("#output");
+    const near = (a, b, epsilon = 1e-5) => Math.abs(a - b) <= epsilon;
+    const weightFor = (mesh, boneName, vertex) => {
+      const boneIndex = mesh.skeleton.bones.findIndex((bone) => bone.name === boneName);
+      if (boneIndex < 0) throw new Error("Missing expected bone: " + boneName);
+      const indices = mesh.geometry.getAttribute("skinIndex");
+      const weights = mesh.geometry.getAttribute("skinWeight");
+      let result = 0;
+      for (let slot = 0; slot < 4; slot += 1) {
+        if (indices.getComponent(vertex, slot) === boneIndex) result += weights.getComponent(vertex, slot);
+      }
+      return result;
+    };
+    const transformedVertex = (mesh, index) => {
+      const point = new THREE.Vector3().fromBufferAttribute(mesh.geometry.getAttribute("position"), index);
+      return mesh.applyBoneTransform(index, point);
+    };
+    const findInfluencedVertex = (mesh, boneName) => {
+      const position = mesh.geometry.getAttribute("position");
+      let best = { index: -1, weight: 0 };
+      for (let i = 0; i < position.count; i += 1) {
+        const weight = weightFor(mesh, boneName, i);
+        if (weight > best.weight) best = { index: i, weight };
+      }
+      return best;
+    };
+    const moveAndMeasure = (rig, mesh, boneName) => {
+      const candidate = findInfluencedVertex(mesh, boneName);
+      if (candidate.index < 0 || candidate.weight < 0.35) throw new Error(mesh.name + " lacks meaningful " + boneName + " influence.");
+      rig.bones[boneName].rotation.z = 0.62;
+      rig.bones[boneName].updateMatrixWorld(true);
+      rig.bones[boneName].parent.updateMatrixWorld(true);
+      rig.bones[boneName].updateWorldMatrix(true, true);
+      rig.skeleton.update();
+      const moved = transformedVertex(mesh, candidate.index);
+      const neutralRotation = rig.bones[boneName].rotation.z;
+      rig.bones[boneName].rotation.z = 0;
+      rig.bones[boneName].updateWorldMatrix(true, true);
+      rig.skeleton.update();
+      const rest = transformedVertex(mesh, candidate.index);
+      rig.bones[boneName].rotation.z = neutralRotation;
+      rig.bones[boneName].updateWorldMatrix(true, true);
+      rig.skeleton.update();
+      return { delta: moved.distanceTo(rest), weight: candidate.weight };
+    };
+
+    try {
+      const root = new THREE.Group();
+      const jacket = new THREE.MeshStandardMaterial({ color: 0x1c3559 });
+      const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), jacket);
+      torso.name = "Jacket_Torso_AcceptanceFixture";
+      torso.position.set(0, 1.34, 0);
+      torso.scale.set(0.35, 0.38, 0.17);
+      torso.userData.rigBodySegment = "jacketTorso";
+      root.add(torso);
+
+      const shoulders = {};
+      for (const side of ["L", "R"]) {
+        const sign = side === "L" ? -1 : 1;
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), jacket);
+        shell.name = "Jacket_Shoulder_" + side + "_AcceptanceFixture";
+        shell.position.set(sign * 0.265, 1.56, 0);
+        shell.scale.set(0.105, 0.12, 0.105);
+        shell.userData.rigShoulderSide = side;
+        root.add(shell);
+        shoulders[side] = shell;
+      }
+
+      const rig = createAvatarRig(root);
+      rig.setMode("idle");
+      const skinnedTorso = root.getObjectByName("Jacket_Torso_AcceptanceFixture_Skinned");
+      const skinnedShoulders = {
+        L: root.getObjectByName("Jacket_Shoulder_L_AcceptanceFixture_Skinned"),
+        R: root.getObjectByName("Jacket_Shoulder_R_AcceptanceFixture_Skinned")
+      };
+      if (!skinnedTorso?.isSkinnedMesh || !skinnedShoulders.L?.isSkinnedMesh || !skinnedShoulders.R?.isSkinnedMesh) {
+        throw new Error("Production rig did not convert the jacket torso and both shoulder shells to SkinnedMesh.");
+      }
+
+      const checkGradient = (mesh, side, boneName) => {
+        const position = mesh.geometry.getAttribute("position");
+        const values = [];
+        let sumError = 0;
+        for (let i = 0; i < position.count; i += 1) {
+          const arm = weightFor(mesh, boneName, i);
+          const oppositeBone = "UpperArm_" + (side === "L" ? "R" : "L");
+          const opposite = weightFor(mesh, oppositeBone, i);
+          const chest = weightFor(mesh, "Chest", i);
+          if (arm > 0.001) values.push(arm);
+          if (!near(arm + opposite + chest, 1, 0.001)) sumError += 1;
+          const x = position.getX(i);
+          if (Math.abs(x) > 0.04 && Math.sign(x) !== (side === "L" ? -1 : 1) && arm > 0.001) {
+            throw new Error(mesh.name + " assigns an opposite-side vertex to " + boneName + ".");
+          }
+        }
+        const distinct = new Set(values.map((value) => value.toFixed(2)));
+        if (distinct.size < 6) throw new Error(mesh.name + " does not contain a continuous shoulder weight gradient.");
+        if (sumError !== 0) throw new Error(mesh.name + " has non-normalized Chest/left/right upper-arm shoulder weights.");
+        return { distinctWeightLevels: distinct.size, influencedVertices: values.length };
+      };
+
+      const report = {};
+      for (const side of ["L", "R"]) {
+        const boneName = "UpperArm_" + side;
+        report["torso" + side] = checkGradient(skinnedTorso, side, boneName);
+        report["shoulder" + side] = checkGradient(skinnedShoulders[side], side, boneName);
+        const torsoMotion = moveAndMeasure(rig, skinnedTorso, boneName);
+        const shellMotion = moveAndMeasure(rig, skinnedShoulders[side], boneName);
+        if (torsoMotion.delta < 0.005 || shellMotion.delta < 0.005) {
+          throw new Error("Shoulder articulation did not deform both jacket surfaces continuously on side " + side + ".");
+        }
+        report["motion" + side] = {
+          torsoDelta: Number(torsoMotion.delta.toFixed(5)),
+          shoulderDelta: Number(shellMotion.delta.toFixed(5)),
+          torsoWeight: Number(torsoMotion.weight.toFixed(3)),
+          shoulderWeight: Number(shellMotion.weight.toFixed(3))
+        };
+      }
+
+      for (const mesh of [skinnedTorso, skinnedShoulders.L, skinnedShoulders.R]) {
+        const indices = mesh.geometry.getAttribute("skinIndex");
+        const weights = mesh.geometry.getAttribute("skinWeight");
+        for (let i = 0; i < indices.count; i += 1) {
+          let sum = 0;
+          for (let slot = 0; slot < 4; slot += 1) {
+            const weight = weights.getComponent(i, slot);
+            if (!Number.isFinite(weight) || weight < 0) throw new Error(mesh.name + " contains invalid skin weights.");
+            sum += weight;
+            if (weight > 0 && indices.getComponent(i, slot) >= rig.skeleton.bones.length) {
+              throw new Error(mesh.name + " references a missing bone.");
+            }
+          }
+          if (!near(sum, 1, 0.001)) throw new Error(mesh.name + " contains non-normalized skin weights.");
+        }
+      }
+
+      output.textContent = "PASS: continuous bilateral jacket torso/shoulder weights, valid bone indices, normalized weights and measured deformation under independent shoulder articulation. " + JSON.stringify(report);
+    } catch (error) {
+      output.textContent = "FAIL: " + (error?.stack || error);
+      throw error;
+    }
+  </script>
+</body>
+</html>
